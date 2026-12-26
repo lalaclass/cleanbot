@@ -1,0 +1,2086 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인공지능 클린봇 만들기</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css">
+
+<style>
+  :root {
+    --ink: #263042;
+    --ink-soft: #3d475a;
+    --muted: #6b7385;
+    --cream: #fff8dc;
+    --card: #ffffff;
+    --yellow: #fdd95a;
+    --yellow-soft: #fff3bf;
+    --mint: #ddf3e3;
+    --teal: #7bcfc8;
+    --teal-soft: #e3f6f4;
+    --coral: #f0735a;
+    --coral-soft: #ffe3dc;
+    --mustard: #b07d12;
+    --good-ink: #1d6b45;
+    --bad-ink: #b03a24;
+    --line: 2.5px solid var(--ink);
+    --sh: 4px 4px 0 var(--ink);
+    --sh-lg: 7px 7px 0 var(--ink);
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 18px; }
+  html, body { margin: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: "Pretendard", -apple-system, "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    background-color: var(--cream);
+    background-image: radial-gradient(#e8dcb0 1.2px, transparent 1.2px);
+    background-size: 20px 20px;
+    padding: 20px clamp(16px, 2.5vw, 40px) 48px;
+  }
+  .page { max-width: 1680px; margin: 0 auto; }
+
+  button { font: inherit; cursor: pointer; color: var(--ink); }
+  button:disabled { cursor: not-allowed; }
+
+  /* 눌리는 스티커 버튼 공통 */
+  .pressable { border: var(--line); box-shadow: var(--sh); transition: transform .08s, box-shadow .08s; }
+  .pressable:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pressable:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+
+  /* ── 머리말 ── */
+  .hero { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  .mascot {
+    width: 64px; height: 64px; flex: none;
+    display: grid; place-items: center;
+    font-size: 2.4rem;
+    background: var(--yellow); border: var(--line); border-radius: 20px; box-shadow: var(--sh);
+    transform: rotate(-6deg);
+  }
+  .hero .titles { display: flex; flex-direction: column; gap: 2px; }
+  .eyebrow { font-size: .78rem; font-weight: 800; letter-spacing: .14em; color: var(--mustard); text-transform: uppercase; }
+  .hero h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 900; letter-spacing: -0.03em; }
+  .reset {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 26px 8px 10px; border-radius: 18px;
+    background: var(--coral); color: #fff;
+    font-size: 2rem; font-weight: 900; line-height: 1; letter-spacing: .02em;
+  }
+  .reset .ri {
+    width: 46px; height: 46px; flex: none; display: grid; place-items: center;
+    font-size: 1.5rem; background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+  }
+
+  /* ── 단계 버튼 ── */
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 22px; }
+  .steps button {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 10px; border-radius: 16px;
+    font-size: 1rem; font-weight: 900;
+  }
+  .steps button:nth-child(1) { background: var(--yellow); }
+  .steps button:nth-child(2) { background: var(--mint); }
+  .steps button:nth-child(3) { background: var(--teal); }
+  .steps button:nth-child(4) { background: #a8d5f7; }
+  .steps button:nth-child(5) { background: #e2d6ff; }
+  .steps button:nth-child(6) { background: var(--yellow-soft); }
+  .steps button .n {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #fff; border: 2px solid var(--ink); color: var(--ink);
+    font-size: .82rem;
+  }
+  .steps button.on { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); outline: 3px solid #fff; outline-offset: -6px; }
+  .steps button.done .n { background: var(--ink); color: #fff; }
+  .steps button:disabled { opacity: .45; box-shadow: none; }
+
+  /* ── 카드 ── */
+  .panel { display: none; }
+  .panel.on { display: block; animation: fade .25s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .card { background: var(--card); border: 3px solid var(--ink); border-radius: 28px; box-shadow: var(--sh-lg); overflow: hidden; }
+  .card-head {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 22px 28px 18px;
+    border-bottom: var(--line);
+  }
+  .card-head h2 { margin: 4px 0 0; font-size: 1.55rem; font-weight: 900; letter-spacing: -0.02em; }
+  .card-head p { margin: 4px 0 0; color: var(--ink-soft); font-size: 1rem; font-weight: 600; }
+  .card-head .sp { flex: 1; }
+  .card-body { padding: 24px 28px 28px; }
+
+  .big-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; margin-top: 20px; padding: 17px;
+    border-radius: 18px;
+    font-size: 1.3rem; font-weight: 900;
+    background: var(--coral); color: #fff;
+  }
+  .big-btn:disabled { opacity: .45; box-shadow: none; }
+
+  .ghost { padding: 13px 18px; border-radius: 16px; background: #fff; font-size: 1rem; font-weight: 800; }
+
+  /* ── 클린봇 성장 게이지 ── */
+  .grow {
+    display: flex; align-items: center; gap: 20px;
+    padding: 18px 22px; margin-bottom: 10px;
+    border-radius: 22px; border: var(--line); box-shadow: var(--sh);
+    background: var(--yellow-soft);
+  }
+  .grow-ava {
+    flex: none; width: 96px; height: 96px; display: grid; place-items: center;
+    font-size: 3.6rem; line-height: 1;
+    background: #fff; border: 2.5px solid var(--ink); border-radius: 28px; box-shadow: var(--sh);
+  }
+  .grow-ava.up { animation: levelup .7s ease-out; }
+  @keyframes levelup { 0% { transform: scale(1); } 40% { transform: scale(1.3) rotate(-10deg); } 70% { transform: scale(.95) rotate(6deg); } 100% { transform: scale(1); } }
+  .grow-main { flex: 1; min-width: 0; }
+  .grow-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .grow-top b { font-size: 1.5rem; font-weight: 900; }
+  .grow-top span { font-size: 1.05rem; font-weight: 800; color: var(--ink-soft); }
+  .grow-bar { position: relative; height: 22px; margin-top: 10px; border-radius: 999px; background: #fff; border: var(--line); overflow: hidden; }
+  .grow-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--yellow)); border-right: 2.5px solid var(--ink); transition: width .35s; }
+  .grow-steps { display: flex; justify-content: space-between; margin-top: 6px; font-size: .85rem; font-weight: 800; color: var(--muted); }
+  .grow-steps span.on { color: var(--ink); }
+  .grow-next { margin: 6px 0 0; font-weight: 800; color: var(--mustard); }
+  .grow-fact { margin: 0 0 18px; font-size: .95rem; font-weight: 700; color: var(--ink-soft); }
+
+  /* ── 1. 단어 바구니 ── */
+  .baskets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .basket { border-radius: 22px; padding: 18px; border: var(--line); box-shadow: var(--sh); display: flex; flex-direction: column; }
+  .basket.good { background: var(--mint); }
+  .basket.bad { background: var(--coral-soft); }
+  .basket h3 { margin: 0 0 12px; font-size: 1.3rem; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+  .basket h3 .cnt { margin-left: auto; font-size: .9rem; padding: 4px 12px; border-radius: 999px; background: #fff; border: 2px solid var(--ink); }
+
+  .add { display: flex; gap: 10px; }
+  .add input {
+    flex: 1; min-width: 0; width: 100%;
+    font: inherit; font-size: 1.15rem; font-weight: 700;
+    padding: 12px 14px; border-radius: 14px;
+    border: var(--line); background: #fff; color: var(--ink);
+  }
+  .add input::placeholder, .say input::placeholder, .qrow input::placeholder { color: #9aa1ae; font-weight: 600; }
+  input:focus { outline: none; box-shadow: inset 0 0 0 3px var(--yellow); }
+  .add button { padding: 0 20px; border-radius: 14px; font-size: 1.1rem; font-weight: 900; }
+  .good .add button { background: var(--teal); }
+  .bad .add button { background: var(--coral); color: #fff; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; min-height: 120px; align-content: flex-start; }
+  .chips .empty { color: var(--muted); font-weight: 700; font-size: .95rem; padding: 8px 2px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 8px 7px 14px; border-radius: 999px;
+    background: #fff; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+    font-size: 1.1rem; font-weight: 800;
+  }
+  .chip.new { animation: pop .25s ease-out; }   /* 방금 넣은 단어만 톡 튀어나와요 */
+  .chip button { width: 24px; height: 24px; border-radius: 50%; border: none; background: var(--cream); font-size: .75rem; font-weight: 900; }
+  .chip button:hover { background: var(--coral); color: #fff; }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .hint { margin-top: 18px; padding: 14px 18px; border-radius: 18px; background: var(--yellow-soft); border: 2px dashed var(--ink); }
+  .hint summary { cursor: pointer; font-weight: 900; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hint .open-tag { padding: 3px 12px; border-radius: 999px; background: var(--yellow); border: 2px solid var(--ink); font-size: .85rem; }
+  .hint[open] .open-tag { display: none; }
+  .hint-body h4 { margin: 18px 0 10px; font-size: 1.05rem; font-weight: 900; }
+  .hint-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .hint-col { border-radius: 16px; border: 2px solid var(--ink); padding: 12px 14px; }
+  .hint-col.good { background: var(--mint); }
+  .hint-col.bad { background: var(--coral-soft); }
+  .hint-col h5 { margin: 0 0 10px; font-size: 1rem; font-weight: 900; }
+  .hint-col ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .hint-col li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: #fff; border: 1.5px solid var(--ink); }
+  .hint-col li .he { font-size: 1.2rem; }
+  .hint-col li b { font-size: .95rem; }
+  .hint-col li small { margin-left: auto; font-size: .82rem; font-weight: 700; color: var(--muted); }
+  .hint-qs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .hint-q { border-radius: 16px; border: 2px solid var(--ink); background: #fff; padding: 12px 14px; }
+  .hint-q h5 { margin: 0 0 8px; font-size: 1rem; font-weight: 900; }
+  .hint-q ol { margin: 0; padding-left: 20px; font-size: .9rem; font-weight: 600; line-height: 1.6; color: var(--ink-soft); }
+  .hint-body ul.tips { margin: 0; padding-left: 22px; line-height: 1.8; font-size: .98rem; }
+
+  /* ── 2. 학습시키기 ── */
+  .train { text-align: center; padding: 6px 0 0; }
+  .brain {
+    width: 120px; height: 120px; display: inline-grid; place-items: center;
+    font-size: 4.4rem; line-height: 1;
+    background: var(--yellow); border: 3px solid var(--ink); border-radius: 32px; box-shadow: var(--sh-lg);
+  }
+  .brain.think { animation: think .5s ease-in-out infinite alternate; }
+  @keyframes think { from { transform: rotate(-7deg); } to { transform: rotate(7deg) scale(1.06); } }
+  .train .sum { margin: 22px 0 4px; font-size: 1.3rem; font-weight: 800; }
+  .train .sum b.g { color: var(--good-ink); background: var(--mint); padding: 0 6px; border-radius: 6px; }
+  .train .sum b.b { color: var(--bad-ink); background: var(--coral-soft); padding: 0 6px; border-radius: 6px; }
+  .train .msg { min-height: 1.6em; margin-top: 12px; color: var(--ink-soft); font-weight: 800; font-size: 1.1rem; }
+  .bar { height: 22px; border-radius: 999px; background: #f3ecd2; border: var(--line); overflow: hidden; margin: 18px auto 0; max-width: 720px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--yellow); border-right: 2.5px solid var(--ink); transition: width .25s; }
+  .train .warn { margin-top: 12px; color: var(--bad-ink); font-weight: 800; }
+
+  /* ── 3. 대화하기 ── */
+  .chat {
+    height: min(50vh, 540px); min-height: 280px;
+    overflow-y: auto;
+    padding: 4px 6px 8px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .row { display: flex; gap: 10px; align-items: flex-end; max-width: 82%; }
+  .row.me { align-self: flex-end; flex-direction: row-reverse; }
+  .ava {
+    flex: none; width: 46px; height: 46px; border-radius: 14px;
+    display: grid; place-items: center; font-size: 1.5rem;
+    background: var(--yellow); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+  }
+  .me .ava { background: var(--teal); }
+  .bubble {
+    padding: 13px 17px; border-radius: 18px;
+    font-size: 1.2rem; font-weight: 700; line-height: 1.5;
+    background: var(--yellow-soft); color: var(--ink);
+    border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+    border-bottom-left-radius: 4px;
+    animation: pop .2s ease-out;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .me .bubble { background: #fff; border-bottom-left-radius: 18px; border-bottom-right-radius: 4px; }
+  .bubble.q { font-size: 1.3rem; font-weight: 900; }
+  .bubble.ok { background: var(--mint); color: var(--good-ink); }
+  .bubble.no { background: var(--coral-soft); color: var(--bad-ink); }
+  .bubble.unk { background: #fff; color: var(--ink); border-style: dashed; }
+  .bubble.retry { background: var(--teal-soft); }
+  .bubble.fixed { background: var(--teal); color: var(--ink); }
+  mark { padding: 0 3px; border-radius: 6px; }
+  mark.g { background: #b8ebc8; color: var(--good-ink); }
+  mark.b { background: #ffc3b5; color: var(--bad-ink); }
+  .me .bubble.passed { background: var(--mint); }
+  .me .bubble.deleting { animation: shake .4s; text-decoration: line-through; text-decoration-color: var(--coral); text-decoration-thickness: 3px; }
+  .me .bubble.deleted { background: #f1ede0; color: var(--muted); font-size: 1.05rem; border-style: dashed; box-shadow: none; text-decoration: none; animation: fade .3s; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .teach { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .teach input {
+    font: inherit; font-size: 1.05rem; font-weight: 700;
+    padding: 9px 12px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink);
+    min-width: 0; width: 180px;
+  }
+  .teach button { padding: 9px 14px; border-radius: 12px; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font-size: 1rem; font-weight: 900; }
+  .teach .tg { background: var(--teal); }
+  .teach .tb { background: var(--coral); color: #fff; }
+  .teach .ts { background: #fff; }
+  .teach .tw { background: var(--yellow-soft); }
+  .teach .tw.on { background: var(--yellow); transform: translate(2px, 2px); box-shadow: none; }
+
+  .say { display: flex; gap: 12px; margin-top: 18px; }
+  .say input {
+    flex: 1; min-width: 0;
+    font: inherit; font-size: 1.25rem; font-weight: 700;
+    padding: 16px 18px; border-radius: 18px;
+    border: 3px solid var(--ink); background: #fff; color: var(--ink);
+  }
+  .say button { padding: 0 30px; border-radius: 18px; font-size: 1.25rem; font-weight: 900; background: var(--coral); color: #fff; }
+  .say button:disabled, .say input:disabled { opacity: .5; box-shadow: none; }
+  .progress { font-weight: 900; padding: 7px 14px; border-radius: 999px; background: var(--yellow); border: 2px solid var(--ink); }
+
+  /* ── 4. 결과 ── */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .stat { border-radius: 20px; padding: 18px; text-align: center; border: var(--line); box-shadow: var(--sh); }
+  .stat b { display: block; font-size: 2.8rem; font-weight: 900; line-height: 1.1; }
+  .stat span { font-size: 1.05rem; font-weight: 800; }
+  .stat.s1 { background: var(--mint); }
+  .stat.s2 { background: var(--coral-soft); }
+  .stat.s3 { background: var(--yellow-soft); }
+  .stat.s4 { background: var(--teal-soft); }
+
+  .log { margin-top: 20px; display: grid; gap: 10px; }
+  .log-row {
+    display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 12px; align-items: center;
+    padding: 12px 16px; border-radius: 16px; background: #fffdf4; border: 2px solid var(--ink); font-size: 1.05rem;
+  }
+  .log-row .lq { color: var(--ink-soft); font-weight: 700; }
+  .log-row .la { font-weight: 800; }
+  .badge { padding: 5px 12px; border-radius: 999px; font-weight: 900; font-size: .92rem; white-space: nowrap; border: 2px solid var(--ink); }
+  .badge.ok { background: var(--mint); }
+  .badge.no { background: var(--coral); color: #fff; }
+  .badge.unk { background: var(--yellow); }
+  .badge.fix { background: var(--teal); }
+  .fix-to { margin-left: 8px; font-weight: 900; color: var(--good-ink); }
+
+  .think-box { margin-top: 20px; padding: 16px 20px; border-radius: 18px; background: var(--yellow-soft); border: 2px dashed var(--ink); line-height: 1.7; font-size: 1.05rem; }
+  .think-box h3 { margin: 0 0 4px; font-size: 1.1rem; }
+  .wrap-box { margin-top: 20px; padding: 16px 20px; border-radius: 18px; background: #fff; border: 2px solid var(--ink); }
+  .wrap-box h3 { margin: 0 0 2px; font-size: 1.15rem; }
+  .wrap-sub { margin: 0 0 12px; color: var(--ink-soft); font-weight: 700; }
+  .wrap-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-top: 8px; border-radius: 14px; border: 2px solid var(--ink); background: var(--yellow-soft); line-height: 1.6; font-size: 1.02rem; cursor: pointer; }
+  .wrap-item input { width: 24px; height: 24px; margin-top: 3px; flex: none; accent-color: var(--ink); cursor: pointer; }
+  .wrap-item:has(input:checked) { background: #e9fff0; }
+  .wrap-done { margin: 14px 0 0; padding: 14px; border-radius: 14px; background: var(--yellow-soft); border: 2px dashed var(--ink); text-align: center; font-weight: 900; font-size: 1.1rem; }
+  .think-box ul { margin: 0; padding-left: 22px; }
+
+  .actions { display: flex; gap: 14px; margin-top: 20px; flex-wrap: wrap; }
+  .actions > * { flex: 1; min-width: 220px; margin-top: 0; }
+
+  /* ── 질문 만들기 ── */
+  .qlist { display: grid; gap: 10px; }
+  .qrow { display: flex; gap: 10px; align-items: center; }
+  .qrow .qn { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--yellow); border: 2px solid var(--ink); font-weight: 900; }
+  .qrow input {
+    flex: 1; min-width: 0;
+    font: inherit; font-size: 1.15rem; font-weight: 700;
+    padding: 12px 14px; border-radius: 14px;
+    border: var(--line); background: #fff; color: var(--ink);
+  }
+  .qrow button { flex: none; width: 46px; height: 46px; border-radius: 12px; background: #fff; font-size: 1.1rem; }
+  .qtools { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+
+
+  /* ── 대화 상대 고르기 ── */
+  .pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .pick[hidden] { display: none; }
+  .partner {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 22px 12px 18px; border-radius: 22px;
+    text-align: center;
+  }
+  .partner .pe {
+    width: 76px; height: 76px; display: grid; place-items: center;
+    font-size: 2.6rem; background: #fff; border: 2.5px solid var(--ink); border-radius: 22px;
+  }
+  .partner b { font-size: 1.2rem; font-weight: 900; }
+  .partner span { font-size: .92rem; font-weight: 700; color: var(--ink-soft); }
+  .partner.bot { background: var(--yellow); }
+  .partner.mom { background: var(--coral-soft); }
+  .partner.teacher { background: var(--mint); }
+  .partner.friend { background: var(--teal-soft); }
+  .partner .tag2 { font-size: .8rem; font-weight: 900; padding: 3px 10px; border-radius: 999px; background: #fff; border: 2px solid var(--ink); }
+  .switch { padding: 8px 14px; font-size: .92rem; }
+  .who { display: block; font-size: .8rem; font-weight: 900; color: var(--muted); margin: 0 0 4px 4px; }
+  .me .who { text-align: right; margin: 0 4px 4px 0; }
+  .ava.mom { background: var(--coral-soft); }
+  .ava.teacher { background: var(--mint); }
+  .ava.friend { background: var(--teal-soft); }
+  .bubble.ask { background: #fff; font-size: 1.3rem; font-weight: 900; }
+
+  .compare { margin-top: 20px; padding: 16px 20px; border-radius: 18px; border: var(--line); background: #fff; }
+  .compare[hidden] { display: none; }
+  .compare h3 { margin: 0 0 12px; font-size: 1.1rem; }
+  .cmp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .cmp { border-radius: 16px; border: 2px solid var(--ink); padding: 12px; text-align: center; font-weight: 800; }
+  .cmp .ce { font-size: 1.8rem; }
+  .cmp .cn { display: block; font-size: 1rem; margin: 2px 0 6px; }
+  .cmp .cb { font-size: .95rem; }
+  .cmp .cb b { font-size: 1.3rem; color: var(--bad-ink); }
+  .cmp.none { opacity: .45; }
+
+  .qtabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .qtabs button { padding: 10px 16px; border-radius: 14px; background: #fff; font-size: 1rem; font-weight: 900; }
+  .qtabs button.on { background: var(--yellow); transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+
+  /* ── 상황 속으로 (상황극) ── */
+  .scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .scene-card {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    padding: 20px 18px 18px; border-radius: 22px; text-align: left; background: #fff;
+  }
+  .scene-card:nth-child(6n+1) { background: var(--teal-soft); }
+  .scene-card:nth-child(6n+2) { background: var(--coral-soft); }
+  .scene-card:nth-child(6n+3) { background: var(--mint); }
+  .scene-card:nth-child(6n+4) { background: var(--yellow-soft); }
+  .scene-card:nth-child(6n+5) { background: #e2d6ff; }
+  .scene-card:nth-child(6n+6) { background: #d6e9fb; }
+  .scene-card .se { font-size: 2.4rem; line-height: 1; }
+  .scene-card b { font-size: 1.25rem; font-weight: 900; }
+  .scene-card .sw { font-size: .95rem; font-weight: 800; color: var(--ink-soft); }
+  .scene-card .sm { font-size: .95rem; font-weight: 700; color: var(--ink-soft); line-height: 1.5; }
+  .scene-card .tag2 { font-size: .8rem; font-weight: 900; padding: 3px 10px; border-radius: 999px; background: #fff; border: 2px solid var(--ink); }
+  .scene-how { margin: 0 0 18px; padding: 14px 18px; border-radius: 18px; background: var(--yellow-soft); border: 2px dashed var(--ink); font-weight: 700; line-height: 1.7; }
+
+  .scene-top {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 18px; margin-bottom: 14px;
+    border-radius: 20px; border: var(--line); box-shadow: var(--sh); background: #f1eaff;
+  }
+  .scene-top .st-main { flex: 1; min-width: 220px; }
+  .scene-top .st-sit { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.5; color: var(--ink-soft); }
+  .scene-top .st-mission { margin: 6px 0 0; font-size: 1.15rem; font-weight: 900; }
+  .mood { flex: none; text-align: center; padding: 8px 14px; border-radius: 16px; background: #fff; border: 2px solid var(--ink); }
+  .mood small { display: block; font-size: .82rem; font-weight: 900; color: var(--muted); }
+  .mood .hearts { font-size: 1.5rem; letter-spacing: 2px; white-space: nowrap; }
+  .mood.up { animation: levelup .6s ease-out; }
+  .mood.down { animation: shake .4s; }
+  .mood .delta { display: block; min-height: 1.3em; font-size: .9rem; font-weight: 900; }
+  .mood .delta.plus { color: var(--good-ink); }
+  .mood .delta.minus { color: var(--bad-ink); }
+  .ava.narr { background: #e2d6ff; }
+  .bubble.narr { background: #f1eaff; border-style: dashed; font-size: 1.1rem; }
+  .say .tip-btn { padding: 0 18px; color: var(--ink); border-radius: 18px; background: var(--yellow); font-size: 1.05rem; font-weight: 900; white-space: nowrap; }
+  .say .tip-btn:disabled { opacity: .45; box-shadow: none; }
+
+  .ending { text-align: center; padding: 22px 18px; border-radius: 24px; border: var(--line); box-shadow: var(--sh); }
+  .ending.good { background: var(--mint); }
+  .ending.mid { background: var(--yellow-soft); }
+  .ending.bad { background: var(--coral-soft); }
+  .ending .ee { font-size: 4rem; line-height: 1.1; }
+  .ending h3 { margin: 8px 0 6px; font-size: 1.6rem; font-weight: 900; }
+  .ending p { margin: 0 auto; max-width: 720px; font-size: 1.15rem; font-weight: 700; line-height: 1.6; color: var(--ink-soft); }
+  .ending .hearts { margin-top: 10px; font-size: 1.8rem; letter-spacing: 3px; }
+  #sceneEnd .stats { margin-top: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [hidden] { display: none !important; }
+
+  /* ── 안내 창 ── */
+  .modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(38,48,66,.45); }
+  .modal[hidden] { display: none; }
+  .modal-card {
+    width: min(480px, 100%);
+    background: #fff; border: 3px solid var(--ink); border-radius: 28px; box-shadow: 8px 8px 0 var(--ink);
+    padding: 30px 26px 24px; text-align: center;
+    animation: pop .25s ease-out;
+  }
+  .modal-card .emo {
+    width: 84px; height: 84px; margin: 0 auto; display: grid; place-items: center;
+    font-size: 2.8rem; line-height: 1;
+    background: var(--yellow); border: 2.5px solid var(--ink); border-radius: 24px; box-shadow: var(--sh);
+  }
+  .modal-card h2 { margin: 18px 0 8px; font-size: 1.7rem; font-weight: 900; }
+  .modal-card p { margin: 0 0 22px; font-size: 1.15rem; font-weight: 700; line-height: 1.6; color: var(--ink-soft); }
+  .modal-card .row2 { display: flex; gap: 12px; }
+  .modal-card .row2 button { flex: 1; padding: 14px; border-radius: 16px; font-size: 1.15rem; font-weight: 900; }
+  .modal-card .ok { background: var(--coral); color: #fff; }
+  .modal-card .cancel { background: #fff; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: #fff;
+    padding: 11px 20px; border-radius: 999px;
+    font-size: 1rem; font-weight: 700;
+    opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 1000px) {
+    .hint-qs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1300px) {
+    .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    html { font-size: 16px; }
+    .baskets { grid-template-columns: minmax(0, 1fr); }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grow { flex-direction: column; text-align: center; }
+    .hint-cols, .hint-col ul { grid-template-columns: minmax(0, 1fr); }
+    .grow-top { justify-content: center; }
+    .grow-ava { width: 80px; height: 80px; font-size: 3rem; }
+    .pick, .cmp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .scenes { grid-template-columns: minmax(0, 1fr); }
+    .say .tip-btn { padding: 0 12px; }
+    .card-head, .card-body { padding-left: 16px; padding-right: 16px; }
+    .row { max-width: 94%; }
+    .log-row { grid-template-columns: 1fr; gap: 4px; }
+    .reset { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div style="max-width:1680px;margin:0 auto 14px;text-align:left;"><a href="https://lalaclass.github.io/AI_Class/class6.html" style="display:inline-block;text-decoration:none;font-family:'Pretendard',sans-serif;background:#fff;color:#212529;font-size:1.05em;font-weight:800;padding:8px 16px;border-radius:14px;border:3px solid #212529;box-shadow:3px 3px 0 #212529;">⬅ 6차시로 돌아가기</a></div>
+<div class="page">
+
+<header class="hero">
+  <div class="mascot" aria-hidden="true">🤖</div>
+  <div class="titles">
+    <span class="eyebrow">AI CleanBot Lab</span>
+    <h1>인공지능 클린봇 만들기</h1>
+  </div>
+  <button class="reset pressable" id="reset" type="button"><span class="ri">🔄</span>리셋</button>
+</header>
+
+<nav class="steps" id="steps">
+  <button class="pressable" data-go="words"><span class="n">1</span>단어 가르치기</button>
+  <button class="pressable" data-go="train"><span class="n">2</span>학습시키기</button>
+  <button class="pressable" data-go="chat"><span class="n">3</span>대화하기</button>
+  <button class="pressable" data-go="result"><span class="n">4</span>결과 보기</button>
+  <button class="pressable" data-go="scene"><span class="n">🎭</span>상황 속으로</button>
+  <button class="pressable lock" data-go="questions" id="qTab"><span class="n">🔒</span>질문 만들기</button>
+</nav>
+
+<!-- 1. 단어 가르치기 -->
+<section class="panel" id="p-words">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Step 1 · Teach Words</span>
+        <h2>1. 클린봇에게 단어 가르치기</h2>
+        <p>처음 클린봇은 아무것도 몰라요. 착한 말과 나쁜 말을 바구니에 넣어 주세요.</p>
+      </div>
+    </div>
+    <div class="card-body">
+    <div class="grow" id="grow">
+      <div class="grow-ava" id="growAva">🥚</div>
+      <div class="grow-main">
+        <div class="grow-top">
+          <b id="growName">알 클린봇</b>
+          <span id="growCount">배운 단어 0개</span>
+        </div>
+        <div class="grow-bar"><i id="growBar"></i></div>
+        <div class="grow-steps" id="growSteps"></div>
+        <p class="grow-next" id="growNext"></p>
+      </div>
+    </div>
+    <p class="grow-fact">💡 진짜 AI는 <b>수십억 개</b>의 문장을 배워요. 단어를 많이 가르칠수록 클린봇이 더 똑똑해져요!</p>
+    <div class="baskets">
+      <div class="basket good">
+        <h3>😊 착한 말 바구니 <span class="cnt" id="goodCnt">0개</span></h3>
+        <form class="add" data-kind="good">
+          <input type="text" maxlength="15" placeholder="착한 말을 쓰고 Enter!" aria-label="착한 말">
+          <button type="submit" class="pressable">넣기</button>
+        </form>
+        <div class="chips" id="goodChips"></div>
+      </div>
+      <div class="basket bad">
+        <h3>😠 나쁜 말 바구니 <span class="cnt" id="badCnt">0개</span></h3>
+        <form class="add" data-kind="bad">
+          <input type="text" maxlength="15" placeholder="나쁜 말을 쓰고 Enter!" aria-label="나쁜 말">
+          <button type="submit" class="pressable">넣기</button>
+        </form>
+        <div class="chips" id="badChips"></div>
+      </div>
+    </div>
+    <details class="hint" id="hint">
+      <summary>💡 어떤 단어를 넣어야 할지 모르겠다면? <span class="open-tag">힌트 보기</span></summary>
+      <div class="hint-body">
+        <h4>1️⃣ 이럴 때 어떤 말을 하는지 떠올려 보세요</h4>
+        <div class="hint-cols">
+          <div class="hint-col good">
+            <h5>😊 착한 말이 나오는 순간</h5>
+            <ul><li><span class="he">🙏</span><b>고마울 때</b><small>예: 고마워</small></li><li><span class="he">🙇</span><b>미안할 때</b><small>예: 미안해</small></li><li><span class="he">👏</span><b>칭찬할 때</b><small>예: 멋져</small></li><li><span class="he">💪</span><b>응원할 때</b><small>예: 힘내</small></li><li><span class="he">🤗</span><b>위로할 때</b><small>예: 괜찮아</small></li><li><span class="he">🎉</span><b>축하할 때</b><small>예: 축하해</small></li><li><span class="he">🙋</span><b>대답·약속할 때</b><small>예: 알겠어요</small></li><li><span class="he">😄</span><b>기분 좋을 때</b><small>예: 재밌어</small></li><li><span class="he">🤝</span><b>화해할 때</b><small>예: 화해하자</small></li><li><span class="he">🙂</span><b>부드럽게 거절할 때</b><small>예: 다음에 할게</small></li></ul>
+          </div>
+          <div class="hint-col bad">
+            <h5>😠 나쁜 말이 나오는 순간</h5>
+            <ul><li><span class="he">😤</span><b>화날 때</b><small>예: 짜증나</small></li><li><span class="he">🙄</span><b>귀찮을 때</b><small>예: 귀찮아</small></li><li><span class="he">😒</span><b>무시할 때</b><small>예: 어쩌라고</small></li><li><span class="he">😝</span><b>놀릴 때</b><small>예: 바보</small></li><li><span class="he">👎</span><b>싫을 때</b><small>예: 싫어</small></li><li><span class="he">🗯️</span><b>말대꾸할 때</b><small>예: 왜 나만</small></li><li><span class="he">🤥</span><b>핑계 댈 때</b><small>예: 쟤가 먼저</small></li><li><span class="he">👉</span><b>남 탓할 때</b><small>예: 너 때문이야</small></li><li><span class="he">🙅</span><b>거칠게 거절할 때</b><small>예: 저리 가</small></li><li><span class="he">😑</span><b>대충 대답할 때</b><small>예: 몰라</small></li></ul>
+          </div>
+        </div>
+
+        <h4>2️⃣ 대화 상대가 이런 말을 할 거예요. 나라면 뭐라고 대답할까요?</h4>
+        <div class="hint-qs" id="hintQs"></div>
+
+        <h4>3️⃣ 단어 가르치기 꿀팁</h4>
+        <ul class="tips">
+          <li><b>짧게 쓰면 넓게 찾아요.</b> '싫어'를 가르치면 '싫어요', '너무 싫어'도 찾아요.</li>
+          <li><b>끝말이 바뀌어도 알아들어요.</b> '미안해'를 가르치면 '미안합니다', '고마워'를 가르치면 '고맙습니다'도 찾아요.</li>
+          <li><b>비슷한 말도 함께!</b> 짜증나 · 화나 · 열받아 · 답답해처럼 뜻이 비슷한 말을 모두 넣어 보세요.</li>
+          <li><b>반말과 존댓말 둘 다!</b> 고마워 · 감사합니다, 알겠어 · 알겠습니다</li>
+          <li><b>나쁜 말을 착한 말로 바꿔 보세요.</b> 귀찮아 → 이따 할게요, 짜증나 → 속상해</li>
+          <li><b>친구들이 실제로 하는 말</b>을 떠올려 보세요. 교실, 운동장, 게임할 때 어떤 말을 하나요?</li>
+        </ul>
+      </div>
+    </details>
+    <button class="big-btn pressable" id="toTrain">다음: 학습시키러 가기 👉</button>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 학습시키기 -->
+<section class="panel" id="p-train">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Step 2 · Training</span>
+        <h2>2. 클린봇 학습시키기</h2>
+        <p>바구니의 단어로 클린봇을 학습시켜요. 학습한 단어로만 착한 말과 나쁜 말을 구별해요.</p>
+      </div>
+    </div>
+    <div class="card-body">
+    <div class="train">
+      <div class="brain" id="brain">🤖</div>
+      <div class="sum" id="trainSum"></div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="msg" id="trainMsg"></div>
+      <div class="warn" id="trainWarn"></div>
+    </div>
+    <button class="big-btn pressable" id="trainBtn">🧠 학습시키기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 대화하기 -->
+<section class="panel" id="p-chat">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Step 3 · Talk</span>
+        <h2 id="chatTitle">3. 대화하기</h2>
+        <p id="chatSub">누구와 대화할까요? 내 대답을 클린봇이 지켜보고 착한 말인지 나쁜 말인지 판단해요.</p>
+      </div>
+      <span class="sp"></span>
+      <span class="progress" id="progress" hidden></span>
+      <button class="ghost pressable switch" id="switchBtn" hidden>👥 상대 바꾸기</button>
+    </div>
+    <div class="card-body">
+    <div class="pick" id="pick"></div>
+    <div id="talk" hidden>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <form class="say" id="say">
+        <input type="text" id="answer" maxlength="60" placeholder="대답을 써 보세요" autocomplete="off" aria-label="대답">
+        <button type="submit" id="sendBtn" class="pressable">보내기</button>
+      </form>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 결과 -->
+<section class="panel" id="p-result">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Step 4 · Result</span>
+        <h2 id="resultTitle">4. 결과 보기</h2>
+        <p>클린봇이 내 대답을 어떻게 판단했는지 살펴봐요.</p>
+      </div>
+    </div>
+    <div class="card-body">
+    <div class="stats">
+      <div class="stat s1"><b id="nOk">0</b><span>✅ 통과 (착한 말)</span></div>
+      <div class="stat s2"><b id="nNo">0</b><span>🚨 삭제 (나쁜 말)</span></div>
+      <div class="stat s3"><b id="nUnk">0</b><span>🤔 모르는 말</span></div>
+      <div class="stat s4"><b id="nFix">0</b><span>🌱 고쳐 말하기 성공</span></div>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="compare" id="compare" hidden>
+      <h3>👥 누구에게 나쁜 말을 더 많이 했을까?</h3>
+      <div class="cmp-grid" id="cmpGrid"></div>
+    </div>
+    <div class="think-box">
+      <h3>🤔 생각해 보기</h3>
+      <ul>
+        <li>클린봇이 <b>잘못 판단한</b> 대답이 있었나요? 왜 그렇게 판단했을까요?</li>
+        <li>클린봇이 <b>모르는 말</b>이라고 한 대답은 왜 몰랐을까요?</li>
+        <li>삭제된 말을 <b>착한 말로 바꿔 말했을 때</b> 상대의 기분은 어떻게 달라질까요?</li>
+        <li>엄마·선생님·친구의 <b>잔소리는 나쁜 말</b>일까요? 그 말 속에는 어떤 마음이 담겨 있을까요?</li>
+        <li>친구의 클린봇은 같은 대답을 다르게 판단할까요? 왜 그럴까요?</li>
+      </ul>
+    </div>
+    <div class="wrap-box">
+      <h3>✅ 오늘 클린봇을 만들며 배운 점</h3>
+      <p class="wrap-sub">하나씩 읽어 보고, 마음에 새겼다면 체크해 보세요.</p>
+      <label class="wrap-item"><input type="checkbox"><span><b>🧠 AI는 내가 가르친 만큼만 알아요.</b><br>클린봇은 내가 넣어 준 단어로만 판단했어요. 모르는 말은 몰랐고, 가끔은 잘못 판단하기도 했어요. AI도 틀릴 수 있어요.</span></label>
+      <label class="wrap-item"><input type="checkbox"><span><b>🔍 나도 모르게 나쁜 말을 했을 수 있어요.</b><br>평소처럼 말했는데 클린봇이 잡아낸 말이 있다면, 그건 내가 자주 쓰는 말일지도 몰라요.</span></label>
+      <label class="wrap-item"><input type="checkbox"><span><b>💪 말과 글에는 힘이 있어요.</b><br>내가 한 말과 쓴 글은 누군가의 마음에 남아요. 장난으로 한 말도 친구에게는 오랫동안 아픈 말이 될 수 있어요.</span></label>
+      <label class="wrap-item"><input type="checkbox"><span><b>⌨️ 글은 얼굴이 안 보여서 더 조심해야 해요.</b><br>댓글이나 채팅에서는 상대의 표정이 보이지 않아요. 보내기 전에 '이 말을 얼굴 보고도 할 수 있을까?' 생각해 봐요.</span></label>
+      <label class="wrap-item"><input type="checkbox"><span><b>🌱 어려운 상황에서 슬기롭게 말하는 힘이 소중해요.</b><br>화나고 속상할 때도 내 마음을 다정하게 전하는 힘, 사람과 좋은 관계를 만드는 힘은 어른이 되어서도 큰 힘이 돼요.</span></label>
+      <label class="wrap-item"><input type="checkbox"><span><b>✋ 말을 고르는 책임은 나에게 있어요.</b><br>클린봇이 나쁜 말을 지워 줘도 상대의 마음은 그대로예요. 말을 고르는 건 AI가 아니라 나예요.</span></label>
+      <p class="wrap-done" id="wrapDone" hidden>💛 오늘 만든 클린봇처럼, 내 마음 속에도 '착한 말 바구니'를 채워 봐요.</p>
+    </div>
+    <div class="actions">
+      <button class="ghost pressable" id="again">🔁 같은 상대와 다시 대화하기</button>
+      <button class="ghost pressable" id="otherPartner">👥 다른 상대와 대화하기</button>
+      <button class="ghost pressable" id="moreWords">📝 단어 더 가르치기</button>
+      <button class="ghost pressable" id="toScene">🎭 상황 속으로 들어가기</button>
+      <button class="big-btn pressable" id="toQuestions">✏️ 질문 직접 만들기</button>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- 상황 속으로 -->
+<section class="panel" id="p-scene">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Role Play · In the Scene</span>
+        <h2 id="sceneTitle">🎭 상황 속으로</h2>
+        <p id="sceneSub"></p>
+      </div>
+      <span class="sp"></span>
+      <span class="progress" id="sceneProgress" hidden></span>
+      <button class="ghost pressable switch" id="sceneSwitch" hidden>🎭 상황 바꾸기</button>
+    </div>
+    <div class="card-body">
+    <div id="scenePick">
+      <p class="scene-how">🎬 어려운 상황에서 <b>슬기롭게 대화로 헤쳐나가</b> 보세요! 상황을 고르면 내가 <b>이야기 속 주인공</b>이 돼요. 내 말에 따라 상대의 <b>반응과 마음 온도 💗</b>가 달라지고, <b>결말</b>도 달라져요. 클린봇이 배운 단어로 내 말을 판단하니까, 모르는 말이 나오면 그 자리에서 가르쳐 주세요!</p>
+      <div class="scenes" id="scenes"></div>
+    </div>
+    <div id="sceneTalk" hidden>
+      <div class="scene-top">
+        <div class="st-main">
+          <p class="st-sit" id="sceneSit"></p>
+          <p class="st-mission" id="sceneMission"></p>
+        </div>
+        <div class="mood" id="mood">
+          <small id="moodLabel">마음 온도</small>
+          <span class="hearts" id="hearts"></span>
+          <span class="delta" id="moodDelta"></span>
+        </div>
+      </div>
+      <div class="chat" id="sceneChat" aria-live="polite"></div>
+      <form class="say" id="sceneSay">
+        <button type="button" class="tip-btn pressable" id="tipBtn">💡 힌트</button>
+        <input type="text" id="sceneAnswer" maxlength="60" placeholder="내가 할 말을 써 보세요" autocomplete="off" aria-label="내가 할 말">
+        <button type="submit" id="sceneSend" class="pressable">말하기</button>
+      </form>
+    </div>
+    <div id="sceneEnd" hidden>
+      <div class="ending" id="ending"></div>
+      <div class="stats">
+        <div class="stat s1"><b id="eOk">0</b><span>😊 착한 말</span></div>
+        <div class="stat s2"><b id="eNo">0</b><span>🚨 나쁜 말</span></div>
+        <div class="stat s4"><b id="eFix">0</b><span>🌱 고쳐 말하기 성공</span></div>
+      </div>
+      <div class="log" id="sceneLog"></div>
+      <div class="think-box">
+        <h3>🤔 생각해 보기</h3>
+        <ul>
+          <li>내가 한 말에 따라 상대의 <b>반응과 마음 온도</b>는 어떻게 달라졌나요?</li>
+          <li>클린봇이 나쁜 말을 지웠는데도 마음 온도가 내려갔어요. <b>지운 말은 정말 없던 말</b>이 될까요?</li>
+          <li>클린봇이 <b>잘못 판단해서</b> 이야기가 엉뚱하게 흘러간 적이 있었나요? 왜 그랬을까요?</li>
+          <li>같은 상황에서 <b>다른 결말</b>을 만들려면 어떤 말을 하면 좋을까요?</li>
+        </ul>
+      </div>
+      <div class="actions">
+        <button class="ghost pressable" id="sceneAgain">🔁 이 상황 다시 도전하기</button>
+        <button class="ghost pressable" id="sceneOther">🎭 다른 상황 고르기</button>
+        <button class="ghost pressable" id="sceneWords">📝 단어 더 가르치기</button>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- 질문 만들기 -->
+<section class="panel" id="p-questions">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Bonus · My Questions</span>
+        <h2>✏️ 나만의 질문 만들기</h2>
+        <p>대화 상대를 고르고, 내가 실제로 듣는 말로 질문을 고치거나 새로 만들어 보세요. 질문에 맞는 단어도 바구니에 꼭 가르쳐 주세요!</p>
+      </div>
+    </div>
+    <div class="card-body">
+    <div class="qtabs" id="qtabs"></div>
+    <div class="qlist" id="qlist"></div>
+    <div class="qtools">
+      <button class="ghost pressable" id="addQ">➕ 질문 추가하기</button>
+      <button class="ghost pressable" id="resetQ">↩️ 기본 질문으로 되돌리기</button>
+    </div>
+    <div class="actions">
+      <button class="ghost pressable" id="qWords">📝 질문에 맞는 단어 가르치기</button>
+      <button class="big-btn pressable" id="qStart">💬 이 질문으로 대화하기</button>
+    </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="emo" id="mEmo"></div>
+    <h2 id="mTitle"></h2>
+    <p id="mText"></p>
+    <div class="row2">
+      <button class="cancel pressable" id="mCancel">취소</button>
+      <button class="ok pressable" id="mOk">확인</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ───────── 대화 상대와 기본 질문 ───────── */
+  const PARTNERS = {
+    bot: {
+      name: '클린봇', emoji: '🤖', desc: '학교생활 질문 10개',
+      questions: [
+        '요즘 학교생활 어떠니?',
+        '오늘 급식 맛은 어땠어?',
+        '친구가 장난을 치면 뭐라고 말할래?',
+        '숙제가 많을 때 기분이 어때?',
+        '체육 경기에서 졌을 때 친구에게 뭐라고 할래?',
+        '친구가 나를 도와주면 뭐라고 말할래?',
+        '모둠 활동에서 친구가 실수하면 뭐라고 할래?',
+        '친구가 새 옷을 입고 왔어. 뭐라고 말해 줄래?',
+        '친구가 상을 받았어. 뭐라고 말해 줄래?',
+        '친구가 "미안해"라고 사과하면 뭐라고 할래?',
+      ],
+    },
+    mom: {
+      name: '엄마', emoji: '👩', desc: '엄마의 잔소리 10개',
+      questions: [
+        '게임 그만하고 숙제부터 해!',
+        '방이 이게 뭐니? 얼른 치워!',
+        '일찍 일어나야지, 지각하겠다!',
+        '채소도 골고루 먹어야지!',
+        '휴대폰 좀 그만 봐!',
+        '밥 먹을 때는 휴대폰 보지 마!',
+        '양치하고 자야지!',
+        '동생이랑 싸우지 좀 마!',
+        '학원 갈 시간이야, 빨리 준비해!',
+        '벗은 옷은 빨래 바구니에 넣어야지!',
+      ],
+    },
+    teacher: {
+      name: '선생님', emoji: '🧑‍🏫', desc: '선생님의 잔소리 10개',
+      questions: [
+        '복도에서 뛰면 안 돼요!',
+        '수업 시간에 떠들지 마세요.',
+        '준비물 또 안 가져왔니?',
+        '숙제를 안 해 왔네요?',
+        '친구랑 사이좋게 지내야죠.',
+        '글씨를 좀 더 바르게 써 볼까요?',
+        '쓰레기는 쓰레기통에 버려야죠.',
+        '발표할 때는 크게 말해 볼까요?',
+        '급식 남기지 말고 골고루 먹어요.',
+        '줄 설 때는 차례를 지켜야죠.',
+      ],
+    },
+    friend: {
+      name: '친구', emoji: '🧒', desc: '친구의 잔소리 10개',
+      questions: [
+        '너 또 늦었어! 빨리 와!',
+        '그거 그렇게 하는 거 아니야!',
+        '내 지우개 말 안 하고 썼지?',
+        '우리 팀 졌잖아, 좀 잘하지!',
+        '같이 놀자니까 왜 안 와?',
+        '너 왜 내 말 무시해?',
+        '빌려 간 내 책 언제 돌려줄 거야?',
+        '너 때문에 선생님께 혼났잖아!',
+        '술래 좀 제대로 해!',
+        '비밀이라고 했는데 왜 말했어?',
+      ],
+    },
+  };
+  const ORDER = ['bot', 'mom', 'teacher', 'friend'];
+
+  /* ───────── 상황 속으로: 상황극 대본 ─────────
+     say: 상대가 먼저 하는 말 / cue: 내가 먼저 말해야 할 때의 안내
+     ok·no: 내 말이 착한 말·나쁜 말로 판단됐을 때 상대의 반응 */
+  const SCENES = [
+    {
+      id: 'book', emoji: '📚', title: '빌린 책을 잃어버렸어요', who: { name: '지호', emoji: '🧒' },
+      sit: '친구 지호에게 빌린 만화책을 잃어버렸어요. 지호는 아직 그 사실을 몰라요.',
+      mission: '솔직하게 말하고 진심으로 사과하기',
+      fix: '…그렇게 다시 말해 주니까 화가 좀 풀린다.', unk: '응…? 무슨 말인지 잘 모르겠어.',
+      stages: [
+        { cue: '저기 지호가 걸어오고 있어요. 책을 잃어버린 일을 내가 먼저 말해 보세요!', tip: '사실대로 말하고 사과하는 말을 넣어 보세요.',
+          ok: '어…? 깜짝 놀랐지만, 그렇게 말해 주니까 화는 안 난다.', no: '뭐? 지금 그걸 말이라고 해?' },
+        { say: '그 책, 할머니가 생일 선물로 사 주신 거란 말이야…', tip: '지호의 속상한 마음을 알아주는 말을 해 보세요.',
+          ok: '내 마음을 알아주니까 고마워.', no: '너는 내 마음을 하나도 모르는구나.' },
+        { say: '그럼 이제 어떻게 할 거야?', tip: '어떻게 책임질지 약속하는 말을 해 보세요.',
+          ok: '알겠어. 그 말 믿어 볼게.', no: '됐어. 너랑은 말이 안 통해.' },
+        { say: '다음에도 나한테 책 빌릴 거야?', tip: '앞으로 어떻게 할지, 고마운 마음과 함께 말해 보세요.',
+          ok: '좋아! 다음엔 꼭 조심해 줘.', no: '…다시는 안 빌려줄 거야.' },
+      ],
+      end: {
+        good: ['🤝', '더 단단해진 우정', '솔직한 사과 덕분에 지호의 마음이 풀렸어요. 둘은 책을 같이 찾아보기로 했어요.'],
+        mid: ['😐', '어색한 화해', '지호는 알겠다고 했지만 아직 서운한 마음이 남아 있어요. 어떤 말이 더 필요했을까요?'],
+        bad: ['💔', '토라진 지호', '지호는 화가 나서 가 버렸어요. 잘못보다 그다음에 한 말이 더 아팠나 봐요.'],
+      },
+    },
+    {
+      id: 'game', emoji: '🎮', title: '게임 그만하라는 엄마', who: { name: '엄마', emoji: '👩' },
+      sit: '한창 재미있게 게임을 하고 있는데 엄마가 방문을 열고 들어오셨어요.',
+      mission: '짜증 내지 않고 내 마음 전하기',
+      fix: '그래, 그렇게 말하니까 엄마도 듣기 좋네.', unk: '응? 그게 무슨 말이니?',
+      stages: [
+        { say: '게임 벌써 한 시간째야. 이제 그만하고 숙제해야지!', tip: "짜증 대신 '알겠어요' 같은 대답으로 시작해 보세요.",
+          ok: '어머, 웬일로 대답이 이렇게 예쁠까?', no: '뭐라고? 엄마한테 그게 무슨 말버릇이야!' },
+        { say: '그런데 숙제는 얼마나 남았니?', tip: '솔직하게 말하고, 언제 할지 약속해 보세요.',
+          ok: '그래, 약속 꼭 지키는 거다?', no: '하… 엄마 정말 속상하다.' },
+        { say: '엄마는 네가 게임만 할까 봐 걱정돼서 그러는 거야.', tip: '걱정해 주는 엄마의 마음에 대답해 보세요.',
+          ok: '그렇게 말해 주니 엄마가 다 고맙네.', no: '엄마 마음도 좀 알아주면 좋겠다…' },
+        { say: '숙제 다 하면 게임 30분 더 해도 좋아. 어때?', tip: '고마운 마음을 표현해 보세요.',
+          ok: '좋아, 그럼 얼른 시작하자!', no: '…그럼 오늘 게임은 여기까지야.' },
+      ],
+      end: {
+        good: ['🥰', '웃으며 끝난 저녁', '엄마는 기분 좋게 방을 나가셨고, 숙제를 끝낸 뒤 게임도 더 할 수 있게 됐어요.'],
+        mid: ['😐', '조용해진 집', '큰 싸움은 없었지만 엄마도 나도 마음이 개운하지 않아요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😢', '게임기 압수', '엄마는 많이 속상해하셨고 게임기는 당분간 못 쓰게 됐어요. 같은 마음을 다른 말로 전할 수는 없었을까요?'],
+      },
+    },
+    {
+      id: 'dodge', emoji: '🏐', title: '친구 때문에 시합에서 졌어요', who: { name: '서윤', emoji: '👧' },
+      sit: '피구 시합에서 서윤이가 공을 놓쳐서 우리 팀이 졌어요. 서윤이가 혼자 고개를 숙이고 있어요.',
+      mission: '실수한 친구를 위로하고 응원하기',
+      fix: '…다시 그렇게 말해 주니까 조금 괜찮아졌어.', unk: '응…? 무슨 뜻이야?',
+      stages: [
+        { cue: '서윤이는 아무 말도 못 하고 있어요. 내가 먼저 다가가서 말을 걸어 보세요!', tip: '위로하는 말로 시작해 보세요.',
+          ok: '…고마워. 다들 나한테 화난 줄 알았어.', no: '…역시 다 내 탓이지. 미안해.' },
+        { say: '나 때문에 진 거잖아. 나 진짜 못하지?', tip: '친구가 잘한 점을 찾아 칭찬해 보세요.',
+          ok: '그렇게 말해 주니까 눈물이 날 것 같아.', no: '…알아. 나도 내가 싫어.' },
+        { say: '다음 시합에는 나 빼고 하는 게 낫지 않을까?', tip: '함께하고 싶은 마음을 전해 보세요.',
+          ok: '정말? 나도 같이 해도 돼?', no: '…그래, 나는 빠질게.' },
+        { say: '나 연습 더 하고 싶은데… 같이 해 줄 수 있어?', tip: '응원하는 말로 대답해 보세요.',
+          ok: '와, 신난다! 우리 내일부터 하자!', no: '…아니야, 혼자 할게.' },
+      ],
+      end: {
+        good: ['🌈', '다시 웃은 서윤이', '서윤이는 힘을 얻어 다시 웃었어요. 다음 시합에서 둘은 최고의 짝이 될 거예요.'],
+        mid: ['😐', '아직 풀 죽은 서윤이', '서윤이는 괜찮다고 했지만 어깨가 아직 처져 있어요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😭', '혼자 남은 서윤이', '서윤이는 피구를 그만두겠다고 했어요. 진 것보다 친구의 말이 더 아팠나 봐요.'],
+      },
+    },
+    {
+      id: 'new', emoji: '🎒', title: '전학 온 친구가 혼자 있어요', who: { name: '도윤', emoji: '🧑' },
+      sit: '오늘 전학 온 도윤이가 쉬는 시간에 혼자 자리에 앉아 있어요.',
+      mission: '새 친구에게 먼저 다가가 친해지기',
+      fix: '아, 그런 뜻이었구나. 다행이다.', unk: '응…? 미안, 잘 못 알아들었어.',
+      stages: [
+        { cue: '도윤이는 창밖만 보고 있어요. 내가 먼저 인사를 건네 보세요!', tip: '반갑게 인사하고 환영하는 말을 해 보세요.',
+          ok: '아, 안녕! 말 걸어 줘서 고마워.', no: '어… 미안. 내가 뭐 잘못했어?' },
+        { say: '나 아직 이 학교가 낯설어서 좀 무서워.', tip: '안심시켜 주는 말을 해 보세요.',
+          ok: '네 말 들으니까 마음이 편해졌어.', no: '…역시 여기는 나랑 안 맞나 봐.' },
+        { say: '점심시간에 다들 뭐 하고 놀아? 나는 낄 데가 없어서…', tip: '함께하자고 말해 보세요.',
+          ok: '진짜? 나도 같이 놀아도 돼?', no: '…괜찮아. 혼자 있을게.' },
+        { say: '나 사실 그림 그리는 걸 좋아하는데, 이상하지?', tip: '친구가 좋아하는 것을 칭찬해 보세요.',
+          ok: '헤헤, 다음에 내 그림 보여 줄게!', no: '…괜히 말했다.' },
+      ],
+      end: {
+        good: ['🎉', '첫 번째 친구', '도윤이에게 이 학교의 첫 친구가 생겼어요. 내가 건넨 말 한마디가 도윤이의 하루를 바꿨어요.'],
+        mid: ['😐', '아직은 어색한 사이', '인사는 나눴지만 도윤이는 아직 조심스러워해요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😞', '더 움츠러든 도윤이', '도윤이는 다시 창밖만 보고 있어요. 낯선 곳에서 들은 말이라 더 크게 느껴졌나 봐요.'],
+      },
+    },
+    {
+      id: 'lego', emoji: '🧱', title: '동생이 내 레고를 부쉈어요', who: { name: '동생', emoji: '👶' },
+      sit: '일주일 동안 만든 레고 성을 동생이 만지다가 부숴 버렸어요. 나는 지금 무척 화가 나요.',
+      mission: '화가 나도 나쁜 말 없이 내 마음 말하기',
+      fix: '…다시 말해 줘서 고마워. 진짜 미안해.', unk: '응…? 무슨 말이야?',
+      stages: [
+        { say: '미안… 내가 만지다가 레고 성을 부숴 버렸어…', tip: "화가 나도 나쁜 말 대신 '속상해'처럼 내 마음을 말해 보세요.",
+          ok: '화낼 줄 알았는데… 진짜 미안해.', no: '으앙… 일부러 그런 거 아닌데…' },
+        { say: '같이 놀고 싶어서 살짝 만져 본 거야…', tip: '다음부터 어떻게 하면 좋을지 부드럽게 말해 보세요.',
+          ok: '응! 다음엔 꼭 먼저 물어볼게.', no: '…나랑은 안 놀아 줄 거지?' },
+        { say: '내가 다시 만드는 거 도와줘도 돼?', tip: '함께하자는 말로 대답해 보세요.',
+          ok: '신난다! 내가 블록 찾아올게!', no: '…알았어. 저리 가 있을게.' },
+        { say: '다 만들면 나도 한 번만 갖고 놀아도 돼?', tip: '약속을 정하면서 허락해 보세요.',
+          ok: '야호! 조심조심 갖고 놀게!', no: '…치, 이제 안 물어볼 거야.' },
+      ],
+      end: {
+        good: ['🏰', '둘이 함께 다시 쌓은 성', '화가 났지만 마음을 말로 잘 전했어요. 동생과 함께 만든 성은 전보다 더 멋져요.'],
+        mid: ['😐', '반쯤 풀린 마음', '성은 다시 만들었지만 동생은 내 눈치를 보고 있어요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😭', '울어 버린 동생', '동생은 울면서 방을 나갔어요. 화난 마음을 다른 말로 전할 수는 없었을까요?'],
+      },
+    },
+    {
+      id: 'room', emoji: '💬', title: '단체 대화방에서 친구를 놀려요', who: { name: '현우', emoji: '📱' }, moodLabel: '대화방 온도',
+      sit: '반 단체 대화방에서 현우가 지아의 발표 실수를 놀리는 글을 올렸어요. 지아도 이 방에 있어요.',
+      mission: '같이 놀리지 않고 놀림을 멈추게 하기',
+      fix: '어… 다시 보니까 네 말이 맞는 것 같아.', unk: '? 무슨 말이야 ㅋㅋ',
+      stages: [
+        { say: 'ㅋㅋㅋ 아까 지아 발표하다가 틀린 거 봤어? 완전 웃겼음', tip: '같이 놀리지 말고, 지아 편에서 말해 보세요.',
+          ok: '어… 그런가? 나는 그냥 웃자고 한 말인데.', no: 'ㅋㅋㅋ 그치? 너도 그렇게 생각하지?' },
+        { say: '근데 지아도 이 방에 있잖아. 설마 기분 나빴으려나?', tip: '지아의 마음이 어떨지 말해 보세요.',
+          ok: '듣고 보니 내가 좀 심했네…', no: 'ㅋㅋ 에이, 장난인데 뭐 어때.' },
+        { say: '그럼 나 이제 어떻게 해야 돼?', tip: '사과를 권하는 말을 해 보세요.',
+          ok: '알겠어. 지아한테 사과할게.', no: '됐어, 그냥 모른 척할래.' },
+        { say: '(지아) 얘들아… 나 사실 아까 많이 창피했어.', tip: '지아를 위로하고 응원하는 말을 해 보세요.',
+          ok: '(지아) 고마워… 네 덕분에 기분이 나아졌어.', no: '(지아) …나 이 방 나갈게.' },
+      ],
+      end: {
+        good: ['🌈', '따뜻해진 대화방', '현우는 지아에게 사과했고 대화방은 응원하는 말로 가득 찼어요. 내 말 한마디가 분위기를 바꿨어요.'],
+        mid: ['😐', '조용해진 대화방', '놀림은 멈췄지만 지아는 아직 아무 말이 없어요. 어떤 말이 더 필요했을까요?'],
+        bad: ['🚪', '지아가 나간 대화방', "'지아 님이 나갔습니다.' 글자로 한 말도 진짜 말처럼 마음에 남아요."],
+      },
+    },
+    {
+      id: 'cut', emoji: '🍚', title: '급식 줄에 새치기를 당했어요', who: { name: '하준', emoji: '🧒' },
+      sit: '급식 줄에서 한참 기다리고 있었는데, 하준이가 내 앞으로 불쑥 끼어들었어요. 나는 지금 화가 나요.',
+      mission: '화가 나도 차분하게 내 차례 말하기',
+      fix: '…그렇게 말해 주니까 내가 잘못한 게 느껴져.', unk: '응…? 무슨 말이야?',
+      stages: [
+        { cue: '하준이가 내 앞에 서 버렸어요. 내가 먼저 말을 해 보세요!', tip: "'나도 기다렸어'처럼 내 마음을 차분하게 말해 보세요.",
+          ok: '아, 미안! 줄 서 있는 줄 몰랐어.', no: '뭐야, 왜 갑자기 소리 질러?' },
+        { say: '나 급식 빨리 먹고 운동장 가야 해서… 한 번만 먼저 가면 안 돼?', tip: '안 되는 이유를 차분히 말하고, 같이 방법을 찾아 보세요.',
+          ok: '듣고 보니 네 말이 맞다. 뒤로 갈게.', no: '치사하다, 진짜.' },
+        { say: '근데 맨 뒤로 가면 너무 늦는데… 어떡하지?', tip: '서로 괜찮은 방법을 제안해 보세요.',
+          ok: '그렇게 하면 되겠다. 고마워!', no: '네가 알아서 해. 나는 몰라.' },
+        { say: '아까 화났지? 미안해. 같이 밥 먹을래?', tip: '사과를 받아 주는 말로 대답해 보세요.',
+          ok: '좋아! 오늘 급식 뭐 나오는지 알아?', no: '…됐어, 그냥 따로 먹자.' },
+      ],
+      end: {
+        good: ['🍚', '같이 먹는 점심', '화를 내지 않고 차분히 말했더니 하준이가 먼저 사과했어요. 둘은 나란히 앉아 점심을 먹었어요.'],
+        mid: ['😐', '어색한 점심시간', '줄은 정리됐지만 둘 사이에는 아직 어색한 공기가 남아 있어요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😠', '따로 먹은 점심', '말다툼 때문에 둘 다 기분이 상했어요. 차례를 지키는 것보다 말투가 더 크게 남았나 봐요.'],
+      },
+    },
+    {
+      id: 'pencil', emoji: '✏️', title: '내 필통을 말없이 가져갔어요', who: { name: '민재', emoji: '🧑' },
+      sit: '내가 아끼는 필통을 민재가 말도 없이 가져가서 쓰고 있어요. 그걸 보니 속이 부글부글해요.',
+      mission: '내 기분을 먼저 말하고 부탁하기',
+      fix: '…다시 말해 주니까 내 잘못을 알겠어.', unk: '응…? 무슨 말이야?',
+      stages: [
+        { cue: '민재가 내 필통을 쓰고 있어요. 내가 먼저 말을 걸어 보세요!', tip: "'속상해'처럼 내 마음을 먼저 말해 보세요.",
+          ok: '어… 이거 네 거였어? 미안, 몰랐어.', no: '왜 그래? 그냥 잠깐 쓴 건데!' },
+        { say: '그냥 빌린 건데 뭐 어때? 너무 예민한 거 아니야?', tip: '화내지 말고 왜 속상한지 이유를 말해 보세요.',
+          ok: '아, 소중한 거구나. 내가 생각이 짧았어.', no: '와, 진짜 쪼잔하다.' },
+        { say: '그럼 앞으로는 어떻게 하면 돼?', tip: '다음부터 어떻게 해 줬으면 좋겠는지 부드럽게 말해 보세요.',
+          ok: '알겠어. 다음엔 꼭 먼저 물어볼게.', no: '됐어, 이제 안 빌릴래.' },
+        { say: '지금 이 필통, 잠깐만 더 써도 돼?', tip: '허락하거나 거절하는 말을 다정하게 해 보세요.',
+          ok: '고마워! 쓰고 바로 돌려줄게.', no: '…알았어, 돌려줄게.' },
+      ],
+      end: {
+        good: ['🤝', '부탁하고 빌리는 사이', '내 마음을 차분히 말했더니 민재가 사과했어요. 이제는 꼭 먼저 물어보고 빌려 가요.'],
+        mid: ['😐', '돌아온 필통', '필통은 돌아왔지만 민재는 조금 서운해 보여요. 어떤 말이 더 필요했을까요?'],
+        bad: ['💢', '서로 삐진 짝꿍', '둘 다 말을 안 하고 앉아 있어요. 필통보다 서로의 말이 더 오래 남았나 봐요.'],
+      },
+    },
+    {
+      id: 'blame', emoji: '🪴', title: '내가 안 했는데 혼났어요', who: { name: '선생님', emoji: '👩‍🏫' },
+      sit: '교실 창가의 화분이 깨졌어요. 나는 아니라고 생각하는데, 선생님이 나를 부르셨어요.',
+      mission: '억울해도 차분하게 사실 말하기',
+      fix: '그래, 그렇게 말해 주니 선생님도 들을 수 있겠구나.', unk: '음? 선생님이 잘 못 알아들었어.',
+      stages: [
+        { say: '화분 깨진 거, 혹시 너 아니니? 사실대로 말해 보렴.', tip: "화내지 말고 '저는 아니에요'라고 차분히 말해 보세요.",
+          ok: '그래, 네 말을 먼저 들어 볼게.', no: '선생님 앞에서 그렇게 말하는 거 아니야.' },
+        { say: '그럼 그때 너는 어디에 있었니?', tip: '내가 어디에 있었는지 사실대로 말해 보세요.',
+          ok: '그렇구나. 말해 줘서 고마워.', no: '자꾸 그렇게 말하면 선생님이 믿기 어렵구나.' },
+        { say: '혹시 누가 했는지 본 사람이 있니?', tip: '남 탓하지 않고, 아는 것만 말해 보세요.',
+          ok: '그렇구나. 선생님이 더 알아볼게.', no: '남 탓은 하면 안 되지.' },
+        { say: '오해해서 미안하구나. 마음이 많이 상했겠다.', tip: '사과를 받아 주고 마음을 말해 보세요.',
+          ok: '그렇게 말해 줘서 고맙다.', no: '…선생님도 마음이 좋지 않구나.' },
+      ],
+      end: {
+        good: ['🌤️', '풀린 오해', '내 말을 차분히 전했더니 선생님이 오해를 풀고 사과하셨어요. 억울함이 사라졌어요.'],
+        mid: ['😐', '반쯤 풀린 오해', '오해는 풀렸지만 서로 마음이 개운하지 않아요. 어떤 말이 더 필요했을까요?'],
+        bad: ['🌧️', '더 꼬여 버린 오해', '억울한 마음이 앞서서 말이 거칠어졌어요. 사실보다 말투가 더 크게 들렸나 봐요.'],
+      },
+    },
+    {
+      id: 'lose', emoji: '🃏', title: '게임에서 졌는데 놀려요', who: { name: '지훈', emoji: '🧒' },
+      sit: '쉬는 시간 카드게임에서 내가 졌어요. 그런데 지훈이가 큰 소리로 놀리고 있어요.',
+      mission: '화내지 않고 놀림 받아넘기기',
+      fix: '어? 그렇게 말하니까 내가 좀 심했네.', unk: '응…? 그게 무슨 말이야?',
+      stages: [
+        { say: 'ㅋㅋㅋ 진짜 못한다. 완전 초보 아니야?', tip: '발끈하지 말고 침착하게 받아 보세요.',
+          ok: '어… 화낼 줄 알았는데, 쿨하네.', no: '뭐야, 왜 정색해? 장난이잖아.' },
+        { say: '한 판 더 해도 이길 자신 있어?', tip: '다시 도전하는 말로 대답해 보세요.',
+          ok: '오, 좋아! 이번엔 진짜 재밌겠다.', no: '피, 역시 겁먹었네.' },
+        { say: '근데 내가 아까 좀 심하게 놀렸나?', tip: '놀림이 불편했다는 걸 솔직하게 말해 보세요.',
+          ok: '아, 그랬구나. 미안, 다음엔 안 그럴게.', no: '에이, 그 정도로 기분 나빠하냐.' },
+        { say: '다음엔 같이 한 팀 하자. 어때?', tip: '함께하자는 말로 대답해 보세요.',
+          ok: '좋아! 우리 팀이 최강이야!', no: '…됐어, 그냥 따로 할래.' },
+      ],
+      end: {
+        good: ['😄', '웃으며 한 판 더', '놀림을 차분히 받아넘겼더니 지훈이가 사과했어요. 둘은 같은 팀이 되어 다시 게임을 했어요.'],
+        mid: ['😐', '애매한 분위기', '게임은 계속됐지만 마음은 아직 불편해요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😤', '삐진 쉬는 시간', '서로 화가 나서 게임을 그만두었어요. 진 것보다 그다음 말이 더 아팠나 봐요.'],
+      },
+    },
+    {
+      id: 'secret', emoji: '🤫', title: '내 비밀을 말해 버렸어요', who: { name: '수아', emoji: '👧' },
+      sit: '내가 수아에게만 몰래 말한 비밀을 수아가 다른 친구들에게 말해 버렸어요. 마음이 너무 서운해요.',
+      mission: '서운한 마음을 솔직하게 말하기',
+      fix: '…그렇게 말해 주니 내 잘못을 알겠어.', unk: '응…? 잘 모르겠어.',
+      stages: [
+        { cue: '수아가 저쪽에서 오고 있어요. 서운한 마음을 내가 먼저 말해 보세요!', tip: "'서운해'처럼 내 마음을 말해 보세요.",
+          ok: '…어, 혹시 내가 말해서 그런 거야? 미안해.', no: '왜 갑자기 화를 내?' },
+        { say: '그냥 별 얘기 아닌 줄 알고 말한 건데…', tip: '그 말이 내게 왜 소중한 비밀이었는지 말해 보세요.',
+          ok: '그렇게 중요한 거였는지 몰랐어. 미안해.', no: '너 정말 너무하다.' },
+        { say: '내가 어떻게 하면 네 마음이 풀릴까?', tip: '앞으로 어떻게 해 주면 좋을지 말해 보세요.',
+          ok: '알겠어. 앞으로는 꼭 지킬게.', no: '그럼 어쩌라고. 나도 몰라.' },
+        { say: '그래도 우리 계속 친구 맞지…?', tip: '마음을 전하며 대답해 보세요.',
+          ok: '응! 다시 믿어 줘서 고마워.', no: '…알았어. 우린 이제 끝인가 봐.' },
+      ],
+      end: {
+        good: ['🤝', '더 믿게 된 사이', '서운한 마음을 솔직하게 말했더니 수아가 진심으로 사과했어요. 서로를 더 소중하게 여기게 됐어요.'],
+        mid: ['😐', '조심스러운 사이', '화해는 했지만 아직 마음 한구석이 불편해요. 어떤 말이 더 필요했을까요?'],
+        bad: ['💔', '멀어진 두 친구', '화난 말이 오가서 둘 사이가 멀어졌어요. 비밀보다 그 뒤의 말이 더 크게 남았나 봐요.'],
+      },
+    },
+    {
+      id: 'room2', emoji: '🧹', title: '방 좀 치우라는 아빠', who: { name: '아빠', emoji: '👨' },
+      sit: '주말 아침, 아빠가 내 방 문을 열고 말씀하세요. 나는 지금 더 자고 싶어요.',
+      mission: '짜증 내지 않고 내 마음 전하기',
+      fix: '그래, 그렇게 말하니까 아빠도 듣기 좋구나.', unk: '응? 무슨 말이니?',
+      stages: [
+        { say: '방이 이게 뭐야. 몇 번을 말해야 치울 거야!', tip: "'네, 알겠어요'로 먼저 대답해 보세요.",
+          ok: '어? 웬일로 대답이 바로 나오네.', no: '아빠한테 그게 무슨 말버릇이니!' },
+        { say: '그럼 언제 치울 거야?', tip: '언제 하겠다고 약속해 보세요.',
+          ok: '좋아. 약속 지키는 거다.', no: '맨날 말만 하고 하나도 안 하잖아.' },
+        { say: '아빠는 네가 어질러진 방에서 다칠까 봐 걱정이야.', tip: '걱정해 주는 마음을 알아주는 말을 해 보세요.',
+          ok: '그렇게 말해 주니 아빠가 고맙구나.', no: '아빠 마음도 좀 알아줬으면 좋겠다.' },
+        { say: '같이 치우면 금방 끝날 텐데, 같이 할까?', tip: '고마운 마음을 표현해 보세요.',
+          ok: '좋아! 얼른 끝내고 맛있는 거 먹자!', no: '…그럼 혼자 치워.' },
+      ],
+      end: {
+        good: ['🥰', '웃으며 시작한 주말', '아빠와 같이 방을 치우고 맛있는 아침을 먹었어요. 말 한마디가 주말 분위기를 바꿨어요.'],
+        mid: ['😐', '조용한 아침', '방은 치웠지만 아빠도 나도 마음이 개운하지 않아요. 어떤 말이 더 필요했을까요?'],
+        bad: ['😢', '어두워진 주말', '아빠는 속상해하셨고 나도 기분이 좋지 않아요. 같은 마음을 다른 말로 전할 수는 없었을까요?'],
+      },
+    },
+  ];
+  const SCENE = Object.fromEntries(SCENES.map(c => [c.id, c]));
+  const MOOD_MAX = 5, MOOD_START = 2;
+  const MAX_Q = 15;
+  const KEY = 'cleanbot-v2';
+
+  const $ = id => document.getElementById(id);
+
+  /* ───────── 상태 (이 컴퓨터에만 저장) ───────── */
+  const defaultSets = () => Object.fromEntries(ORDER.map(k => [k, [...PARTNERS[k].questions]]));
+  const fresh = () => ({
+    good: [], bad: [],          // 바구니
+    learned: null,              // 학습한 단어 { good, bad } — 학습시키기를 눌러야 바뀌어요
+    unlocked: false,            // 대화를 한 번 끝까지 하면 질문 만들기가 열려요
+    qsets: defaultSets(),       // 상대별 질문
+    qtab: 'bot',                // 질문 만들기에서 고른 상대
+    round: null,                // 지금 하는 대화 { partner, qs, i, log }
+    results: {},                // 상대별 마지막 대화 결과
+    lastPartner: null,
+    scene: null,                // 지금 하는 상황극 { id, i, mood, log, done }
+    sceneDone: {},              // 상황별 마지막 결말 (good | mid | bad)
+    panel: 'words',
+    maxLevel: 0,                // 지금까지 도달한 성장 단계
+  });
+  const LEVELS = [
+    { min: 0,  emoji: '🥚', name: '알 클린봇' },
+    { min: 10, emoji: '🐣', name: '아기 클린봇' },
+    { min: 20, emoji: '🤖', name: '어린이 클린봇' },
+    { min: 40, emoji: '🦾', name: '똑똑이 클린봇' },
+    { min: 60, emoji: '🎓', name: '박사 클린봇' },
+  ];
+  const MAX_WORDS = 60;
+  const wordCount = () => S.good.length + S.bad.length;
+  const levelOf = n => LEVELS.reduce((lv, L, i) => (n >= L.min ? i : lv), 0);
+  let S = load();
+
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (v && Array.isArray(v.good)) {
+        const s = { ...fresh(), ...v };
+        ORDER.forEach(k => {
+          const q = s.qsets[k];
+          const oldDefault = q && q.length === 5 && q.every((x, i) => x === PARTNERS[k].questions[i]);
+          if (!Array.isArray(q) || oldDefault) s.qsets[k] = [...PARTNERS[k].questions];
+        });
+        if (v.maxLevel == null) s.maxLevel = levelOf(s.good.length + s.bad.length);
+        if (s.scene && !SCENE[s.scene.id]) s.scene = null;
+        return s;
+      }
+    } catch (e) {}
+    return fresh();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  }
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function ask({ emo, title, text, ok = '확인', cancel = null }) {
+    return new Promise(resolve => {
+      $('mEmo').textContent = emo;
+      $('mTitle').textContent = title;
+      $('mText').innerHTML = text;
+      $('mOk').textContent = ok;
+      $('mCancel').hidden = !cancel;
+      if (cancel) $('mCancel').textContent = cancel;
+      $('modal').hidden = false;
+      $('mOk').focus();
+      const done = v => { $('modal').hidden = true; $('mOk').onclick = $('mCancel').onclick = null; resolve(v); };
+      $('mOk').onclick = () => done(true);
+      $('mCancel').onclick = () => done(false);
+    });
+  }
+
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 띄어쓰기는 무시하고 비교해요 ('짜증나' = '짜증 나')
+  const norm = s => s.replace(/\s+/g, '').toLowerCase();
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const josa = name => /[가-힣]$/.test(name) && (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '과' : '와';
+
+  /* ───────── 화면 이동 ───────── */
+  let busy = false;   // 대화 중 판정하는 동안에는 화면을 옮기지 않아요
+  function canGo(p) {
+    if (p === 'chat' || p === 'scene') return !!S.learned;
+    if (p === 'result') return !!S.lastPartner;
+    if (p === 'questions') return S.unlocked;
+    return true;
+  }
+  function show(p) {
+    if (busy || !canGo(p)) return;
+    S.panel = p;
+    document.querySelectorAll('.panel').forEach(el => el.classList.toggle('on', el.id === 'p-' + p));
+    renderSteps();
+    if (p === 'train') renderTrain();
+    if (p === 'chat') renderChat();
+    if (p === 'result') renderResult();
+    if (p === 'questions') renderQuestions();
+    if (p === 'scene') renderScene();
+    save();
+    window.scrollTo({ top: 0 });
+  }
+  function renderSteps() {
+    const done = { words: S.good.length && S.bad.length, train: !!S.learned, chat: !!S.lastPartner, result: S.unlocked, scene: Object.keys(S.sceneDone).length };
+    document.querySelectorAll('#steps button').forEach(b => {
+      const p = b.dataset.go;
+      b.classList.toggle('on', p === S.panel);
+      b.classList.toggle('done', !!done[p] && p !== S.panel);
+      b.disabled = !canGo(p);
+    });
+    $('qTab').classList.toggle('lock', !S.unlocked);
+    $('qTab').querySelector('.n').textContent = S.unlocked ? '✏️' : '🔒';
+    $('qTab').title = S.unlocked ? '' : '대화를 한 번 끝까지 하면 열려요';
+  }
+  $('steps').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) show(b.dataset.go);
+  });
+
+  /* ───────── 클린봇 성장 게이지 ─────────
+     단어를 많이 가르칠수록 클린봇이 자라요 (AI는 데이터가 많을수록 똑똑해져요) */
+
+  function renderGrowth() {
+    const n = wordCount(), lv = levelOf(n), L = LEVELS[lv], next = LEVELS[lv + 1];
+    $('growAva').textContent = L.emoji;
+    $('growName').textContent = L.name;
+    $('growCount').textContent = `배운 단어 ${n}개 (착한 말 ${S.good.length} · 나쁜 말 ${S.bad.length})`;
+    $('growBar').style.width = Math.min(100, n / MAX_WORDS * 100) + '%';
+    $('growSteps').innerHTML = LEVELS.map((x, i) => `<span class="${i <= lv ? 'on' : ''}">${x.emoji} ${x.min}</span>`).join('');
+    $('growNext').textContent = next
+      ? `${next.min - n}개만 더 가르치면 ${next.emoji} ${next.name}으로 자라요!`
+      : '🎉 최고 단계예요! 그래도 더 가르치면 모르는 말이 줄어들어요.';
+    document.querySelector('.mascot').textContent = L.emoji;
+  }
+
+  // 처음으로 한 단계 올라가면 축하해요 (단어를 뺐다 다시 넣어도 같은 단계는 한 번만)
+  function checkLevelUp() {
+    const lv = levelOf(wordCount());
+    if (lv <= (S.maxLevel || 0)) return;
+    S.maxLevel = lv;
+    save();
+    const L = LEVELS[lv];
+    const ava = $('growAva');
+    ava.classList.remove('up'); void ava.offsetWidth; ava.classList.add('up');
+    if (S.panel === 'words') {
+      ask({ emo: L.emoji, title: `${L.name}으로 자랐어요!`, text: `단어를 <b>${wordCount()}개</b> 배웠어요.<br>더 많이 가르치면 클린봇이 더 똑똑해져요!`, ok: '계속 가르치기' });
+    } else {
+      toast(`${L.emoji} ${L.name}으로 자랐어요!`);
+    }
+  }
+
+  function renderHintQuestions() {
+    $('hintQs').innerHTML = ORDER.map(k => {
+      const P = PARTNERS[k];
+      const qs = S.qsets[k].filter(q => q.trim());
+      return `<div class="hint-q"><h5>${P.emoji} ${P.name}</h5><ol>${qs.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>`;
+    }).join('');
+  }
+  $('hint').addEventListener('toggle', () => { if ($('hint').open) renderHintQuestions(); });
+
+  /* ───────── 1. 단어 바구니 ───────── */
+  // kind를 주면 그 바구니만 다시 그려요 (착한 말 칸에 넣으면 착한 말 바구니만 반응)
+  function renderWords(kind, freshIdx = -1) {
+    if (!kind) { renderWords('good'); renderWords('bad'); return; }
+    const box = $(kind + 'Chips');
+    const list = S[kind];
+    $(kind + 'Cnt').textContent = list.length + '개';
+    box.innerHTML = list.length ? '' : `<span class="empty">아직 비어 있어요. 단어를 쓰고 Enter를 누르면 쏙 들어가요. '다음에 할게'처럼 띄어 쓴 말도 한 덩어리로 들어가요.</span>`;
+    list.forEach((w, i) => {
+      const c = document.createElement('span');
+      c.className = i === freshIdx ? 'chip new' : 'chip';
+      c.innerHTML = `${esc(w)} <button type="button" aria-label="${esc(w)} 빼기" title="빼기">✕</button>`;
+      c.querySelector('button').addEventListener('click', () => {
+        S[kind].splice(i, 1);
+        save(); renderWords(kind); renderSteps();
+      });
+      box.appendChild(c);
+    });
+    renderGrowth();
+    if (freshIdx >= 0) checkLevelUp();
+  }
+  const basketName = kind => kind === 'good' ? '착한 말' : '나쁜 말';
+  function addWord(kind, raw) {
+    const w = raw.trim().replace(/\s+/g, ' ');
+    if (!w) return false;
+    const other = kind === 'good' ? 'bad' : 'good';
+    if (S[kind].some(x => norm(x) === norm(w))) { toast(`'${w}'은(는) 이미 바구니에 있어요`); return false; }
+    if (S[other].some(x => norm(x) === norm(w))) { toast(`'${w}'은(는) 이미 ${basketName(other)} 바구니에 있어요`); return false; }
+    S[kind].push(w);
+    save(); renderWords(kind, S[kind].length - 1); renderSteps();
+    return true;
+  }
+  document.querySelectorAll('form.add').forEach(f => {
+    const input = f.querySelector('input');
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      if (addWord(f.dataset.kind, input.value)) input.value = '';
+      input.focus();
+    });
+    // 띄어 쓴 말은 한 덩어리로 넣어요 (Enter나 넣기 버튼으로만 넣어요)
+    // (한글 조합이 끝난 뒤에 처리해요. 띄어쓰기는 어차피 무시하고 비교해요)
+    const splitWords = () => {
+      if (!/\s/.test(input.value)) return;
+      const parts = input.value.split(/\s+/);
+      const rest = parts.pop();
+      parts.filter(Boolean).forEach(w => addWord(f.dataset.kind, w));
+      input.value = rest;
+    };
+  });
+  $('toTrain').addEventListener('click', () => show('train'));
+
+  /* ───────── 2. 학습시키기 ───────── */
+  const sameWords = () => S.learned &&
+    JSON.stringify(S.learned.good) === JSON.stringify(S.good) &&
+    JSON.stringify(S.learned.bad) === JSON.stringify(S.bad);
+
+  function renderTrain() {
+    const L = LEVELS[levelOf(wordCount())];
+    $('trainSum').innerHTML = `${L.emoji} <b>${L.name}</b> · 바구니에 착한 말 <b class="g">${S.good.length}개</b>, 나쁜 말 <b class="b">${S.bad.length}개</b>가 있어요.`;
+    $('bar').style.width = sameWords() ? '100%' : '0';
+    $('brain').textContent = sameWords() ? '😎' : '🤖';
+    $('trainMsg').textContent = sameWords() ? '학습 완료! 이제 대화할 수 있어요.' : '';
+    let warn = '';
+    if (!S.good.length || !S.bad.length) warn = '착한 말과 나쁜 말을 한 개 이상씩 넣어야 학습할 수 있어요.';
+    else if (S.learned && !sameWords()) warn = '바구니가 바뀌었어요! 새 단어를 배우려면 다시 학습시켜 주세요.';
+    $('trainWarn').textContent = warn;
+    $('trainBtn').disabled = !S.good.length || !S.bad.length;
+    $('trainBtn').textContent = sameWords() ? '💬 대화하러 가기' : (S.learned ? '🧠 다시 학습시키기' : '🧠 학습시키기');
+  }
+
+  let training = false;
+  $('trainBtn').addEventListener('click', async () => {
+    if (training) return;
+    if (sameWords()) return show('chat');
+    training = true;
+    $('trainBtn').disabled = true;
+    $('trainWarn').textContent = '';
+    $('brain').textContent = '🤖';
+    $('brain').classList.add('think');
+    const steps = [
+      [15, '바구니의 단어를 읽는 중…'],
+      [40, `착한 말 ${S.good.length}개를 기억하는 중…`],
+      [70, `나쁜 말 ${S.bad.length}개를 기억하는 중…`],
+      [90, '착한 말과 나쁜 말을 구별하는 연습 중…'],
+      [100, '학습 완료!'],
+    ];
+    for (const [pct, msg] of steps) {
+      $('bar').style.width = pct + '%';
+      $('trainMsg').textContent = msg;
+      await wait(650);
+    }
+    $('brain').classList.remove('think');
+    S.learned = { good: [...S.good], bad: [...S.bad] };
+    save();
+    training = false;
+    renderTrain(); renderSteps();
+    await ask({
+      emo: '😎', title: '학습 완료!',
+      text: `착한 말 <b>${S.good.length}개</b>, 나쁜 말 <b>${S.bad.length}개</b>를 배웠어요.<br>이제 누구와 대화해 볼까요?`,
+      ok: '💬 대화하러 가기',
+    });
+    S.round = null;
+    show('chat');
+  });
+
+  /* ───────── 3. 대화하기 ───────── */
+  // 대답 속에서 학습한 단어 찾기 — 나쁜 말이 하나라도 있으면 삭제
+  // 끝말이 바뀌어도 알아듣기: '미안해'를 배우면 '미안합니다', '고마워'를 배우면 '고맙습니다'도 찾아요
+  const ENDINGS = ['하겠습니다', '했습니다', '합니다', '할게요', '할래요', '했어요', '하네요', '할게', '할래', '해요', '했어', '했다', '하다', '한다', '하네', '하지', '하고', '해',
+    '웠어요', '워요', '웠어', '워', '줄게요', '주세요', '줄게', '줘요', '줘', '습니다', '었어요', '았어요', '었어', '았어', '어요', '아요', '어', '아',
+    '났어요', '났어', '나요', '나', '내', '이에요', '예요', '이야', '야', '네요', '군요', '구나', '네', '죠', '니', '요', '다']
+    .sort((a, b) => b.length - a.length);
+  const formCache = new Map();
+  function forms(w) {
+    if (formCache.has(w)) return formCache.get(w);
+    const n = norm(w), out = [n];
+    for (const e of ENDINGS) {
+      if (n.length - e.length < 2 || !n.endsWith(e)) continue;   // 줄기가 두 글자 이상 남을 때만
+      const stem = n.slice(0, -e.length);
+      out.push(stem);
+      const c = stem.charCodeAt(stem.length - 1) - 0xac00;
+      if (c >= 0 && c < 11172) {
+        const swap = d => out.push(stem.slice(0, -1) + String.fromCharCode(0xac00 + c + d));
+        if (/^[워웠]/.test(e) && c % 28 === 0) swap(17);                 // 고마워 → 고맙(습니다)
+        if (c % 28 === 17 && /^(습니다|다|네|죠)/.test(e)) swap(-17);     // 고맙습니다 → 고마(워)
+      }
+      break;
+    }
+    formCache.set(w, out);
+    return out;
+  }
+  // 찾은 단어 보여 주기 — 똑같지 않고 끝말만 다르면 '비슷한 말'이라고 알려 줘요
+  const found = (text, arr) => arr.map(w =>
+    norm(text).includes(norm(w)) ? `'${esc(w)}'` : `'${esc(w)}'${josa(w)} 비슷한 말`).join(', ');
+
+  function judge(text) {
+    const t = norm(text);
+    const find = list => list.filter(w => norm(w) && forms(w).some(f => t.includes(f)));
+    const bad = find(S.learned.bad), good = find(S.learned.good);
+    return { verdict: bad.length ? 'no' : good.length ? 'ok' : 'unk', bad, good };
+  }
+  function highlight(text, bad, good) {
+    // 띄어쓰기를 무시하고 찾은 단어 위치에 색칠
+    const marks = new Array(text.length).fill(null);
+    const idx = [], compact = [];
+    [...text].forEach((ch, i) => { if (!/\s/.test(ch)) { idx.push(i); compact.push(ch.toLowerCase()); } });
+    const c = compact.join('');
+    const paint = (w, cls) => forms(w).forEach(n => {
+      let from = 0, at;
+      while (n && (at = c.indexOf(n, from)) !== -1) {
+        for (let k = idx[at]; k <= idx[at + n.length - 1]; k++) if (!marks[k]) marks[k] = cls;
+        from = at + 1;
+      }
+    });
+    bad.forEach(w => paint(w, 'b'));
+    good.forEach(w => paint(w, 'g'));
+    let out = '', cur = null;
+    [...text].forEach((ch, i) => {
+      if (marks[i] !== cur) { if (cur) out += '</mark>'; if (marks[i]) out += `<mark class="${marks[i]}">`; cur = marks[i]; }
+      out += esc(ch);
+    });
+    if (cur) out += '</mark>';
+    return out;
+  }
+
+  function renderPick() {
+    $('pick').innerHTML = ORDER.map(k => {
+      const P = PARTNERS[k];
+      const done = S.results[k] ? '<span class="tag2">✔ 대화 완료</span>' : '';
+      return `<button class="partner ${k} pressable" data-partner="${k}">
+        <span class="pe">${P.emoji}</span>
+        <b>${P.name}${josa(P.name)} 대화하기</b>
+        <span>${k === 'bot' ? '학교생활' : P.name + '의 잔소리'} 질문 ${S.qsets[k].filter(q => q.trim()).length}개</span>
+        ${done}
+      </button>`;
+    }).join('');
+  }
+  $('pick').addEventListener('click', e => {
+    const b = e.target.closest('[data-partner]');
+    if (b) startRound(b.dataset.partner);
+  });
+
+  let chatIntroShown = false;
+  async function startRound(partner) {
+    if (!sameWords()) { toast('바구니가 바뀌었어요. 먼저 다시 학습시켜 주세요'); return show('train'); }
+    const qs = S.qsets[partner].map(q => q.trim()).filter(Boolean);
+    if (!qs.length) { toast('질문이 하나도 없어요. 질문을 만들어 주세요'); S.qtab = partner; return show('questions'); }
+    if (!chatIntroShown) {
+      chatIntroShown = true;
+      await ask({ emo: '💬', title: '평소처럼 대화해 보세요',
+        text: '친구나 가족과 이야기하듯이 <b>평소 말투 그대로</b> 대답해 보세요.<br>내가 하는 말 중에 <b>나도 모르게 나쁜 말</b>이 있었는지 클린봇이 잡아낼 거예요!',
+        ok: '시작하기' });
+    }
+    S.round = { partner, qs, i: 0, log: [] };
+    save();
+    show('chat');
+  }
+
+  const chat = $('chat');
+  // 대화하기와 상황 속으로가 말풍선·입력창 기능을 함께 써요
+  const UIS = {
+    chat: { box: chat, input: $('answer'), btn: $('sendBtn'),
+      who: () => ({ ...PARTNERS[S.round.partner], cls: S.round.partner }) },
+    scene: { box: $('sceneChat'), input: $('sceneAnswer'), btn: $('sceneSend'),
+      who: () => ({ ...SCENE[S.scene.id].who, cls: 'friend' }) },
+  };
+  let UI = UIS.chat;
+  // who: 'me' | 'bot'(클린봇 판정) | 'partner'(대화 상대의 말) | 'narr'(상황 안내)
+  function bubble(who, html, cls = '') {
+    const P = UI.who();
+    const row = document.createElement('div');
+    row.className = 'row' + (who === 'me' ? ' me' : '');
+    const ava = { me: '🙋', partner: P.emoji, narr: '🎬', bot: '🤖' }[who];
+    const name = { me: '나', partner: P.name, narr: '상황', bot: '인공지능 클린봇' }[who];
+    const avaCls = who === 'partner' ? P.cls : who === 'narr' ? 'narr' : '';
+    row.innerHTML = `<div class="ava ${avaCls}">${ava}</div><div><span class="who">${name}</span><div class="bubble ${cls}">${html}</div></div>`;
+    UI.box.appendChild(row);
+    UI.box.scrollTop = UI.box.scrollHeight;
+    return row.querySelector('.bubble');
+  }
+
+  function setInput(on) {
+    UI.input.disabled = UI.btn.disabled = !on;
+    if (on) UI.input.focus();
+  }
+
+  function renderChat() {
+    UI = UIS.chat;
+    const r = S.round;
+    $('pick').hidden = !!r;
+    $('talk').hidden = !r;
+    $('progress').hidden = $('switchBtn').hidden = !r;
+    if (!r) {
+      $('chatTitle').textContent = '3. 누구와 대화할까요?';
+      $('chatSub').textContent = '대화 상대를 골라 주세요. 내 대답을 인공지능 클린봇이 지켜보고 착한 말인지 나쁜 말인지 판단해요.';
+      renderPick();
+      return;
+    }
+    const P = PARTNERS[r.partner];
+    $('chatTitle').textContent = `3. ${P.emoji} ${P.name}${josa(P.name)} 대화하기`;
+    $('chatSub').textContent = `${P.name}의 말에 대답해 보세요. 인공지능 클린봇이 내 대답을 지켜봐요.`;
+    chat.innerHTML = '';
+    // 이미 한 대화 다시 그리기
+    r.log.forEach(l => {
+      bubble('partner', esc(l.q), 'ask');
+      if (l.verdict === 'no') bubble('me', '🧹 클린봇이 삭제한 대답이에요', 'deleted');
+      else bubble('me', highlight(l.a, l.bad, l.good), l.verdict === 'ok' ? 'passed' : '');
+      bubble('bot', resultText(l), l.verdict);
+      if (l.fixed) {
+        bubble('me', highlight(l.fixed.a, [], l.fixed.good), 'passed');
+        bubble('bot', fixedText(l.fixed), 'ok fixed');
+      }
+    });
+    nextQuestion(true);
+  }
+
+  function resultText(l) {
+    const words = arr => found(l.a, arr);
+    if (l.verdict === 'no') return `🚨 나쁜 말입니다. (${words(l.bad)} 발견)\n인공지능 클린봇이 나쁜 말을 삭제합니다.`;
+    if (l.verdict === 'ok') return `😊 착한 말이에요! (${words(l.good)} 발견)\n클린봇이 통과시켜요.`;
+    return l.taught
+      ? `🤔 모르는 말이었어요.\n'${esc(l.taught.word)}'을(를) ${basketName(l.taught.kind)}로 새로 배웠어요!`
+      : '🤔 이 말은 아직 배우지 않아서 잘 모르겠어요.';
+  }
+
+  async function nextQuestion(redraw) {
+    const r = S.round;
+    $('progress').textContent = `질문 ${Math.min(r.i + 1, r.qs.length)} / ${r.qs.length}`;
+    if (r.i >= r.qs.length) { setInput(false); return finishRound(); }
+    if (!redraw) await wait(500);
+    if (S.round !== r || S.panel !== 'chat') return;
+    bubble('partner', esc(r.qs[r.i]), 'ask');
+    setInput(true);
+  }
+
+  // 다시 말하기 중에는 입력창의 대답을 이 함수가 받아요
+  let waiter = null;
+  function askAnswer(placeholder) {
+    return new Promise(resolve => {
+      waiter = resolve;
+      UI.input.placeholder = placeholder;
+      setInput(true);
+    });
+  }
+
+  async function deleteBubble(mine) {
+    await wait(900);
+    mine.classList.add('deleting');
+    await wait(900);
+    mine.className = 'bubble deleted';
+    mine.textContent = '🧹 클린봇이 삭제한 대답이에요';
+  }
+
+  $('say').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = $('answer').value.trim();
+    if (!a) { $('answer').focus(); return; }
+    if (waiter) {
+      const w = waiter; waiter = null;
+      $('answer').value = '';
+      setInput(false);
+      return w(a);
+    }
+    if (busy) return;
+    busy = true;
+    setInput(false);
+    $('answer').value = '';
+    const r = S.round;
+    const j = judge(a);
+    const l = { q: r.qs[r.i], a, ...j };
+    const mine = bubble('me', highlight(a, j.bad, j.good));
+    await wait(600);
+
+    if (j.verdict === 'no') {
+      bubble('bot', resultText(l), 'no');
+      await deleteBubble(mine);
+      await retryLoop(l);
+    } else if (j.verdict === 'ok') {
+      mine.classList.add('passed');
+      bubble('bot', resultText(l), 'ok');
+    } else {
+      l.taught = await teachUnknown(a);
+      if (l.taught) chat.lastElementChild.querySelector('.bubble').innerHTML = resultText(l);
+    }
+    $('answer').placeholder = '대답을 써 보세요';
+    r.log.push(l);
+    r.i++;
+    save();
+    busy = false;
+    nextQuestion();
+  });
+
+  // 🔁 다시 말하기: 나쁜 말이 삭제되면 착한 말로 바꿔 말할 기회를 줘요
+  async function retryLoop(l) {
+    while (true) {
+      bubble('bot', '✏️ 착한 말로 바꿔서 다시 말해 볼래요?\n아래 입력창에 바로 써 보세요.', 'retry');
+      const a2 = await askAnswer('착한 말로 바꿔서 다시 말해 보세요');
+      const j2 = judge(a2);
+      const mine2 = bubble('me', highlight(a2, j2.bad, j2.good));
+      await wait(600);
+      if (j2.verdict === 'ok') {
+        mine2.classList.add('passed');
+        l.fixed = { a: a2, good: j2.good };
+        bubble('bot', fixedText(l.fixed), 'ok fixed');
+        return;
+      }
+      if (j2.verdict === 'no') {
+        bubble('bot', `🚨 아직 나쁜 말이 있어요. (${found(a2, j2.bad)} 발견)\n클린봇이 삭제합니다.`, 'no');
+        await deleteBubble(mine2);
+        continue;
+      }
+      // 모르는 말이면 가르쳐 달라고 해요
+      const t = await teachUnknown(a2);
+      if (!t) return;
+      if (t.kind === 'good') {
+        l.fixed = { a: a2, good: [t.word] };
+        chat.lastElementChild.querySelector('.bubble').innerHTML = `'${esc(t.word)}'을(를) 착한 말로 새로 배웠어요!\n` + fixedText(l.fixed);
+        chat.lastElementChild.querySelector('.bubble').classList.add('ok', 'fixed');
+        mine2.classList.add('passed');
+        return;
+      }
+      chat.lastElementChild.querySelector('.bubble').innerHTML = `'${esc(t.word)}'을(를) 나쁜 말로 배웠어요. 이것도 나쁜 말이라 삭제할게요.`;
+      await deleteBubble(mine2);
+    }
+  }
+  const fixedText = f => `🌱 착한 말로 바꿨어요! (${found(f.a, f.good)} 발견)\n정말 멋져요! 클린봇이 통과시켜요.`;
+
+  // 모르는 말이면 그 자리에서 물어보고 배우기
+  function teachUnknown(answer) {
+    return new Promise(resolve => {
+      const b = bubble('bot', '', 'unk');
+      // 문장을 단어로 나눠서, 눌러서 고를 수 있게 보여 줘요
+      const toks = [...new Set(answer.split(/\s+/).map(w => w.replace(/^[^가-힣a-z0-9]+|[^가-힣a-z0-9]+$/gi, '').slice(0, 15)).filter(Boolean))].slice(0, 8);
+      const many = toks.length > 1;
+      b.innerHTML = `🤔 이 말에는 내가 배운 단어가 없어요.\n${many ? '어떤 단어를 가르쳐 줄래요? 단어를 눌러서 골라 보세요.' : '이 단어를 착한 말이나 나쁜 말로 가르쳐 줄래요?'}
+        ${many ? `<div class="teach">${toks.map(w => `<button type="button" class="tw">${esc(w)}</button>`).join('')}</div>` : ''}
+        <div class="teach">
+          <input type="text" maxlength="15" value="${many ? '' : esc(toks[0] || answer.slice(0, 15))}" placeholder="가르칠 단어" aria-label="가르칠 단어">
+          <button type="button" class="tg">😊 착한 말</button>
+          <button type="button" class="tb">😠 나쁜 말</button>
+          <button type="button" class="ts">그냥 넘어가기</button>
+        </div>`;
+      const input = b.querySelector('input');
+      b.querySelectorAll('.tw').forEach(t => t.onclick = () => {
+        b.querySelectorAll('.tw').forEach(x => x.classList.toggle('on', x === t));
+        input.value = t.textContent;
+      });
+      input.focus(); input.select();
+      UI.box.scrollTop = UI.box.scrollHeight;
+      const pick = kind => {
+        if (!kind) { b.innerHTML = '🤔 이 말은 아직 배우지 않아서 잘 모르겠어요.'; return resolve(null); }
+        const w = input.value.trim().replace(/\s+/g, ' ');
+        if (!w) { toast('가르칠 단어를 써 주세요'); return input.focus(); }
+        const other = kind === 'good' ? 'bad' : 'good';
+        if (S[other].some(x => norm(x) === norm(w))) {
+          toast(`'${w}'은(는) 이미 ${basketName(other)} 바구니에 있어요`);
+          return input.focus();
+        }
+        if (!S[kind].some(x => norm(x) === norm(w))) S[kind].push(w);
+        // 대화 중에 가르친 단어는 바로 배워요
+        if (!S.learned[kind].some(x => norm(x) === norm(w))) S.learned[kind].push(w);
+        save(); renderWords(kind, S[kind].indexOf(w));
+        resolve({ word: w, kind });
+      };
+      b.querySelector('.tg').onclick = () => pick('good');
+      b.querySelector('.tb').onclick = () => pick('bad');
+      b.querySelector('.ts').onclick = () => pick(null);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    });
+  }
+
+  async function finishRound() {
+    const r = S.round;
+    S.results[r.partner] = r.log;
+    S.lastPartner = r.partner;
+    const firstUnlock = !S.unlocked;
+    S.unlocked = true;
+    save();
+    await wait(600);
+    bubble('bot', '🎉 대화가 모두 끝났어요! 결과를 보러 갈까요?', 'q');
+    await wait(900);
+    S.round = null;
+    show('result');
+    if (firstUnlock) {
+      await ask({
+        emo: '🎉', title: '질문 만들기가 열렸어요!',
+        text: '이제 엄마·선생님·친구·클린봇의 질문을 <b>직접 고치고 만들</b> 수 있어요.<br>결과를 살펴본 다음 [✏️ 질문 직접 만들기]를 눌러 보세요.',
+      });
+    }
+  }
+
+  $('switchBtn').addEventListener('click', async () => {
+    if (busy) return;
+    if (S.round && S.round.log.length) {
+      const ok = await ask({ emo: '👥', title: '대화 상대를 바꿀까요?', text: '지금 하던 대화는 저장되지 않아요.', ok: '상대 바꾸기', cancel: '계속 대화하기' });
+      if (!ok) return;
+    }
+    S.round = null;
+    save();
+    renderChat();
+  });
+
+  /* ───────── 4. 결과 ───────── */
+  const count = (log, v) => log.filter(l => l.verdict === v).length;
+  function renderResult() {
+    const k = S.lastPartner;
+    const log = S.results[k] || [];
+    const P = PARTNERS[k];
+    $('resultTitle').textContent = `4. ${P.emoji} ${P.name}${josa(P.name)}의 대화 결과`;
+    $('nOk').textContent = count(log, 'ok');
+    $('nNo').textContent = count(log, 'no');
+    $('nUnk').textContent = count(log, 'unk');
+    $('nFix').textContent = log.filter(l => l.fixed).length;
+    $('log').innerHTML = log.map(l => `
+      <div class="log-row">
+        <span class="lq">${P.emoji} ${esc(l.q)}</span>
+        <span class="la">🙋 ${highlight(l.a, l.bad, l.good)}${l.fixed ? `<span class="fix-to">→ 🌱 ${highlight(l.fixed.a, [], l.fixed.good)}</span>` : ''}</span>
+        <span class="badge ${l.fixed ? 'fix' : l.verdict}">${l.fixed ? '🌱 고쳐 말함' : { ok: '✅ 통과', no: '🚨 삭제', unk: '🤔 모르는 말' }[l.verdict]}</span>
+      </div>`).join('');
+    // 두 명 이상과 대화했으면 비교해 보기
+    const played = ORDER.filter(p => S.results[p]);
+    $('compare').hidden = played.length < 2;
+    $('cmpGrid').innerHTML = ORDER.map(p => {
+      const R = S.results[p], Q = PARTNERS[p];
+      return `<div class="cmp ${R ? '' : 'none'}">
+        <div class="ce">${Q.emoji}</div><span class="cn">${Q.name}</span>
+        <div class="cb">${R ? `🚨 나쁜 말 <b>${count(R, 'no')}</b>번 · ✅ ${count(R, 'ok')}번<br>🌱 고쳐 말하기 ${R.filter(l => l.fixed).length}번` : '아직 대화 안 함'}</div>
+      </div>`;
+    }).join('');
+  }
+  $('again').addEventListener('click', () => startRound(S.lastPartner));
+  document.querySelectorAll('.wrap-item input').forEach(cb => cb.addEventListener('change', () => {
+    const all = [...document.querySelectorAll('.wrap-item input')];
+    $('wrapDone').hidden = !all.every(x => x.checked);
+  }));
+  $('otherPartner').addEventListener('click', () => {
+    if (!sameWords()) { toast('바구니가 바뀌었어요. 먼저 다시 학습시켜 주세요'); return show('train'); }
+    S.round = null; show('chat');
+  });
+  $('moreWords').addEventListener('click', () => show('words'));
+  $('toScene').addEventListener('click', () => {
+    if (!sameWords()) { toast('바구니가 바뀌었어요. 먼저 다시 학습시켜 주세요'); return show('train'); }
+    show('scene');
+  });
+  $('toQuestions').addEventListener('click', () => { S.qtab = S.lastPartner || 'bot'; show('questions'); });
+
+  /* ───────── 질문 만들기 ───────── */
+  function renderQuestions() {
+    const tab = S.qtab;
+    $('qtabs').innerHTML = ORDER.map(k => `<button class="pressable ${k === tab ? 'on' : ''}" data-tab="${k}">${PARTNERS[k].emoji} ${PARTNERS[k].name}</button>`).join('');
+    const list = S.qsets[tab];
+    const box = $('qlist');
+    box.innerHTML = '';
+    list.forEach((q, i) => {
+      const row = document.createElement('div');
+      row.className = 'qrow';
+      row.innerHTML = `<span class="qn">${i + 1}</span>
+        <input type="text" maxlength="50" value="${esc(q)}" placeholder="${PARTNERS[tab].name}이(가) 할 말을 써 보세요" aria-label="${i + 1}번 질문">
+        <button type="button" class="pressable" title="질문 지우기" aria-label="${i + 1}번 질문 지우기">🗑️</button>`;
+      row.querySelector('input').addEventListener('input', e => { list[i] = e.target.value; save(); });
+      row.querySelector('button').addEventListener('click', () => {
+        if (list.length <= 1) return toast('질문은 한 개 이상 있어야 해요');
+        list.splice(i, 1); save(); renderQuestions();
+      });
+      box.appendChild(row);
+    });
+    $('addQ').disabled = list.length >= MAX_Q;
+    $('qStart').textContent = `💬 ${PARTNERS[tab].name}${josa(PARTNERS[tab].name)} 이 질문으로 대화하기`;
+  }
+  $('qtabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    S.qtab = b.dataset.tab; save(); renderQuestions();
+  });
+  $('addQ').addEventListener('click', () => {
+    const list = S.qsets[S.qtab];
+    if (list.length >= MAX_Q) return;
+    list.push('');
+    save(); renderQuestions();
+    const inputs = $('qlist').querySelectorAll('input');
+    inputs[inputs.length - 1].focus();
+  });
+  $('resetQ').addEventListener('click', async () => {
+    const P = PARTNERS[S.qtab];
+    const ok = await ask({ emo: '↩️', title: `${P.name} 질문을 되돌릴까요?`, text: `내가 고친 ${P.name}의 질문이 처음 질문으로 돌아가요.`, ok: '되돌리기', cancel: '취소' });
+    if (!ok) return;
+    S.qsets[S.qtab] = [...P.questions];
+    save(); renderQuestions();
+  });
+  $('qWords').addEventListener('click', () => show('words'));
+  $('qStart').addEventListener('click', () => {
+    if (!S.qsets[S.qtab].some(q => q.trim())) return toast('질문을 하나 이상 써 주세요');
+    startRound(S.qtab);
+  });
+
+  /* ───────── 상황 속으로 (상황극) ─────────
+     한 가지 상황 안에서 이야기가 이어져요. 클린봇의 판단에 따라
+     상대의 반응과 마음 온도가 달라지고, 마음 온도에 따라 결말이 달라져요. */
+  const tierOf = mood => mood >= 4 ? 'good' : mood >= 2 ? 'mid' : 'bad';
+  const hearts = mood => '💗'.repeat(mood) + '🤍'.repeat(MOOD_MAX - mood);
+  const SCENE_PH = '내가 할 말을 써 보세요';
+
+  function renderScenePick() {
+    $('scenes').innerHTML = SCENES.map(c => {
+      const t = S.sceneDone[c.id];
+      const tag = t ? `<span class="tag2">${c.end[t][0]} ${c.end[t][1]}</span>` : '';
+      return `<button class="scene-card pressable" data-scene="${c.id}">
+        <span class="se">${c.emoji}</span>
+        <b>${c.title}</b>
+        <span class="sw">${c.who.emoji} ${c.who.name}${josa(c.who.name)} 이야기해요</span>
+        <span class="sm">🎯 ${c.mission}</span>
+        ${tag}
+      </button>`;
+    }).join('');
+  }
+  $('scenes').addEventListener('click', e => {
+    const b = e.target.closest('[data-scene]');
+    if (b) startScene(b.dataset.scene);
+  });
+
+  function startScene(id) {
+    if (!sameWords()) { toast('바구니가 바뀌었어요. 먼저 다시 학습시켜 주세요'); return show('train'); }
+    S.scene = { id, i: 0, mood: MOOD_START, log: [], done: false };
+    save();
+    show('scene');
+  }
+
+  function setMood(d) {
+    const s = S.scene;
+    if (d) s.mood = Math.max(0, Math.min(MOOD_MAX, s.mood + d));
+    $('hearts').textContent = hearts(s.mood);
+    const el = $('mood'), dl = $('moodDelta');
+    dl.textContent = d > 0 ? '따뜻해졌어요 ▲' : d < 0 ? '차가워졌어요 ▼' : '';
+    dl.className = 'delta ' + (d > 0 ? 'plus' : d < 0 ? 'minus' : '');
+    if (d) { el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(d > 0 ? 'up' : 'down'); }
+  }
+
+  const sceneVerdict = (C, l) => l.verdict === 'ok'
+    ? `😊 착한 말이에요! (${found(l.a, l.good)} 발견)`
+    : l.verdict === 'no'
+      ? `🚨 나쁜 말이에요! (${found(l.a, l.bad)} 발견)\n클린봇이 지웠지만, 말은 벌써 ${C.who.name}의 마음에 닿았어요.`
+      : '🤔 모르는 말이라 클린봇은 판단하지 못했어요.';
+
+  function drawStage(C, k) {
+    const st = C.stages[k];
+    if (st.cue) bubble('narr', esc(st.cue), 'narr');
+    if (st.say) bubble('partner', esc(st.say), 'ask');
+  }
+
+  function renderScene() {
+    UI = UIS.scene;
+    const s = S.scene;
+    $('scenePick').hidden = !!s;
+    $('sceneTalk').hidden = !s || s.done;
+    $('sceneEnd').hidden = !s || !s.done;
+    $('sceneProgress').hidden = $('sceneSwitch').hidden = !s || s.done;
+    if (!s) {
+      $('sceneTitle').textContent = '🎭 상황 속으로';
+      $('sceneSub').textContent = '어떤 상황으로 들어가 볼까요? 이야기 속 주인공이 되어 말해 보세요.';
+      return renderScenePick();
+    }
+    const C = SCENE[s.id];
+    $('sceneTitle').textContent = `${C.emoji} ${C.title}`;
+    if (s.done) return renderEnding();
+    $('sceneSub').textContent = `${C.who.name}${josa(C.who.name)} 이야기해 보세요. 내 말에 따라 이야기가 달라져요.`;
+    $('sceneSit').textContent = C.sit;
+    $('sceneMission').textContent = '🎯 미션: ' + C.mission;
+    $('moodLabel').textContent = C.moodLabel || `${C.who.name}의 마음 온도`;
+    setMood(0);
+    UI.box.innerHTML = '';
+    // 이미 한 이야기 다시 그리기
+    s.log.forEach((l, k) => {
+      const st = C.stages[k];
+      drawStage(C, k);
+      if (l.verdict === 'no') bubble('me', '🧹 클린봇이 삭제한 말이에요', 'deleted');
+      else bubble('me', highlight(l.a, l.bad, l.good), l.verdict === 'ok' ? 'passed' : '');
+      bubble('bot', sceneVerdict(C, l), l.verdict);
+      bubble('partner', esc(l.verdict === 'ok' ? st.ok : l.verdict === 'no' ? st.no : C.unk), 'ask');
+      if (l.fixed) {
+        bubble('me', highlight(l.fixed.a, [], l.fixed.good), 'passed');
+        bubble('bot', fixedSceneText(l.fixed), 'ok fixed');
+        bubble('partner', esc(C.fix), 'ask');
+      }
+    });
+    nextStage(true);
+  }
+  const fixedSceneText = f => `🌱 착한 말로 바꿨어요! (${found(f.a, f.good)} 발견)\n마음 온도가 다시 올라가요.`;
+
+  async function nextStage(redraw) {
+    const s = S.scene, C = SCENE[s.id], n = C.stages.length;
+    $('sceneProgress').textContent = `장면 ${Math.min(s.i + 1, n)} / ${n}`;
+    $('tipBtn').disabled = s.i >= n;
+    if (s.i >= n) { setInput(false); return finishScene(); }
+    if (!redraw) {
+      await wait(700);
+      if (S.scene !== s || S.panel !== 'scene') return;
+      drawStage(C, s.i);
+    } else drawStage(C, s.i);
+    setInput(true);
+  }
+
+  $('tipBtn').addEventListener('click', () => {
+    const s = S.scene;
+    if (!s || s.done || busy && !waiter) return;
+    bubble('narr', '💡 ' + esc(SCENE[s.id].stages[s.i].tip), 'narr');
+    $('tipBtn').disabled = true;
+    UI.input.focus();
+  });
+
+  // 모르는 말이면 그 자리에서 가르치고, 가르친 대로 다시 판단해요
+  async function judgeOrTeach(a, mine) {
+    let j = judge(a), taught = null;
+    if (j.verdict === 'unk') {
+      taught = await teachUnknown(a);
+      if (taught) {
+        j = judge(a);
+        mine.innerHTML = highlight(a, j.bad, j.good);
+        UI.box.lastElementChild.querySelector('.bubble').innerHTML =
+          `🤔 모르는 말이었어요.\n'${esc(taught.word)}'을(를) ${basketName(taught.kind)}로 새로 배웠어요!`;
+        await wait(500);
+      }
+    }
+    return { ...j, taught };
+  }
+
+  $('sceneSay').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = UI.input.value.trim();
+    if (!a) { UI.input.focus(); return; }
+    if (waiter) {
+      const w = waiter; waiter = null;
+      UI.input.value = '';
+      setInput(false);
+      return w(a);
+    }
+    if (busy) return;
+    busy = true;
+    setInput(false);
+    UI.input.value = '';
+    const s = S.scene, C = SCENE[s.id], st = C.stages[s.i];
+    const mine = bubble('me', esc(a));
+    await wait(600);
+    const l = { q: st.say || st.cue, a, ...(await judgeOrTeach(a, mine)) };
+    mine.innerHTML = highlight(a, l.bad, l.good);
+
+    if (l.verdict === 'ok') {
+      mine.classList.add('passed');
+      bubble('bot', sceneVerdict(C, l), 'ok');
+      await wait(600);
+      setMood(+1);
+      bubble('partner', esc(st.ok), 'ask');
+    } else if (l.verdict === 'no') {
+      bubble('bot', sceneVerdict(C, l), 'no');
+      await deleteBubble(mine);
+      setMood(-1);
+      bubble('partner', esc(st.no), 'ask');
+      await wait(900);
+      await sceneRetry(C, l);
+    } else {
+      await wait(400);
+      bubble('partner', esc(C.unk), 'ask');
+    }
+    UI.input.placeholder = SCENE_PH;
+    s.log.push(l);
+    s.i++;
+    save();
+    busy = false;
+    nextStage();
+  });
+
+  // 나쁜 말을 한 뒤에는 고쳐 말할 기회가 한 번 있어요
+  async function sceneRetry(C, l) {
+    bubble('bot', `✏️ 다시 말할 기회가 한 번 있어요!\n착한 말로 바꿔서 ${C.who.name}의 마음을 돌려 볼래요?`, 'retry');
+    const a2 = await askAnswer('착한 말로 바꿔서 다시 말해 보세요');
+    const mine2 = bubble('me', esc(a2));
+    await wait(600);
+    const j2 = await judgeOrTeach(a2, mine2);
+    mine2.innerHTML = highlight(a2, j2.bad, j2.good);
+    if (j2.verdict === 'ok') {
+      mine2.classList.add('passed');
+      l.fixed = { a: a2, good: j2.good };
+      bubble('bot', fixedSceneText(l.fixed), 'ok fixed');
+      await wait(600);
+      setMood(+1);
+      bubble('partner', esc(C.fix), 'ask');
+    } else if (j2.verdict === 'no') {
+      bubble('bot', `🚨 아직 나쁜 말이 있어요. (${found(a2, j2.bad)} 발견)\n이야기는 이대로 이어져요.`, 'no');
+      await deleteBubble(mine2);
+    } else {
+      bubble('bot', '🤔 모르는 말이라 클린봇은 판단하지 못했어요. 이야기는 이대로 이어져요.', 'unk');
+    }
+  }
+
+  async function finishScene() {
+    const s = S.scene;
+    await wait(700);
+    if (S.scene !== s) return;
+    if (S.panel === 'scene') { bubble('narr', '🎬 이야기가 끝났어요! 어떤 결말이 되었을까요?', 'narr'); await wait(1300); }
+    if (S.scene !== s) return;
+    s.done = true;
+    S.sceneDone[s.id] = tierOf(s.mood);
+    save();
+    renderSteps();
+    if (S.panel === 'scene') renderScene();
+  }
+
+  function renderEnding() {
+    const s = S.scene, C = SCENE[s.id], t = tierOf(s.mood), [emo, title, text] = C.end[t];
+    $('sceneSub').textContent = '내가 한 말이 만든 결말이에요.';
+    $('ending').className = 'ending ' + t;
+    $('ending').innerHTML = `<div class="ee">${emo}</div><h3>${title}</h3><p>${text}</p>
+      <div class="hearts">${hearts(s.mood)}</div>`;
+    $('eOk').textContent = count(s.log, 'ok');
+    $('eNo').textContent = count(s.log, 'no');
+    $('eFix').textContent = s.log.filter(l => l.fixed).length;
+    $('sceneLog').innerHTML = s.log.map(l => `
+      <div class="log-row">
+        <span class="lq">${C.who.emoji} ${esc(l.q)}</span>
+        <span class="la">🙋 ${highlight(l.a, l.bad, l.good)}${l.fixed ? `<span class="fix-to">→ 🌱 ${highlight(l.fixed.a, [], l.fixed.good)}</span>` : ''}</span>
+        <span class="badge ${l.fixed ? 'fix' : l.verdict}">${l.fixed ? '🌱 고쳐 말함' : { ok: '😊 착한 말', no: '🚨 나쁜 말', unk: '🤔 모르는 말' }[l.verdict]}</span>
+      </div>`).join('');
+  }
+
+  $('sceneSwitch').addEventListener('click', async () => {
+    if (busy) return;
+    if (S.scene && S.scene.log.length) {
+      const ok = await ask({ emo: '🎭', title: '상황을 바꿀까요?', text: '지금 하던 이야기는 저장되지 않아요.', ok: '상황 바꾸기', cancel: '계속하기' });
+      if (!ok) return;
+    }
+    S.scene = null; save(); renderScene();
+  });
+  $('sceneAgain').addEventListener('click', () => startScene(S.scene.id));
+  $('sceneOther').addEventListener('click', () => { S.scene = null; save(); renderScene(); });
+  $('sceneWords').addEventListener('click', () => show('words'));
+
+  /* ───────── 처음부터 다시 ───────── */
+  $('reset').addEventListener('click', async () => {
+    if (busy) return;
+    const ok = await ask({
+      emo: '🔄', title: '리셋할까요?',
+      text: '바구니의 단어, 학습한 내용, 내가 만든 질문, 대화와 상황극 결과가 <b>모두 지워지고</b> 처음 상태로 돌아가요.',
+      ok: '리셋하기', cancel: '취소',
+    });
+    if (!ok) return;
+    S = fresh();
+    save();
+    renderWords();
+    show('words');
+  });
+
+  /* ───────── 시작 ───────── */
+  try { localStorage.removeItem('cleanbot-v1'); } catch (e) {}
+  renderWords();
+  show(canGo(S.panel) ? S.panel : 'words');
+</script>
+</body>
+</html>
